@@ -3,7 +3,7 @@ import helmet from "helmet";
 import type pg from "pg";
 import type { Config } from "./config/index.js";
 import { healthRouter } from "./platform/health.routes.js";
-import { notFoundHandler } from "./platform/errors.js";
+import { errorHandler, notFoundHandler } from "./platform/errors.js";
 
 export interface AppDeps {
   config: Config;
@@ -16,5 +16,6 @@ export function createApp(_deps: AppDeps): Express {
   app.use(express.json());
   app.use(healthRouter);
   app.use(notFoundHandler);
+  app.use(errorHandler);
   return app;
 }
