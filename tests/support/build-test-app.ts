@@ -10,7 +10,11 @@ export const TEST_JWT_SECRET = "x".repeat(32);
 
 // Without a pool, a lazy unreachable one is used, so routes that never query
 // the DB work without Postgres. Pass a FakeClock to control "now".
-export function buildTestApp(options: { pool?: Pool; clock?: FakeClock } = {}) {
+// Rate limits are off by default because fixtures register a user per test;
+// rate-limit.test.ts turns them on.
+export function buildTestApp(
+  options: { pool?: Pool; clock?: FakeClock; rateLimits?: boolean } = {},
+) {
   const config = loadConfig({
     DATABASE_URL: UNREACHABLE_DATABASE_URL,
     JWT_SECRET: TEST_JWT_SECRET,
@@ -20,5 +24,10 @@ export function buildTestApp(options: { pool?: Pool; clock?: FakeClock } = {}) {
     createPool(UNREACHABLE_DATABASE_URL, {
       connectionTimeoutMillis: UNREACHABLE_CONNECT_TIMEOUT_MS,
     });
-  return { app: createApp({ config, pool, clock: options.clock }), pool };
+  return { app: createApp({
+      config,
+      pool,
+      clock: options.clock,
+      rateLimits: { enabled: options.rateLimits ?? false },
+    }), pool };
 }
