@@ -64,11 +64,11 @@ Each slice: migration + repository + service + route + tests, then UI where mark
 ### Slice 0: Platform skeleton (S)
 - **Scope:** `apps/api` scaffold, config from env (zod), pg pool, migrations runner, error middleware, `/health`, `/ready`, Testcontainers helper, CI workflow running lint, typecheck and tests.
 - **Acceptance:**
-  - [ ] `GET /health` returns 200 `{ status: "ok" }`.
-  - [ ] `GET /ready` returns 503 when the DB is unreachable and 200 when it is reachable.
-  - [ ] An unknown route returns 404 in the error envelope.
-  - [ ] A thrown unexpected error returns 500 with no stack trace in the body.
-  - [ ] The app refuses to start when `JWT_SECRET` is missing or shorter than 32 bytes.
+  - [x] `GET /health` returns 200 `{ status: "ok" }`.
+  - [x] `GET /ready` returns 503 when the DB is unreachable and 200 when it is reachable.
+  - [x] An unknown route returns 404 in the error envelope.
+  - [x] A thrown unexpected error returns 500 with no stack trace in the body.
+  - [x] The app refuses to start when `JWT_SECRET` is missing or shorter than 32 bytes.
 
 ### Slice 1: Register (S)
 - **Endpoint:** `POST /api/auth/register` `{ name, email, password }`, which returns 201 `{ user, token }`.
