@@ -9,9 +9,11 @@
     "format": "prettier --write \"**/*.{ts,tsx,md}\"",
     "test": "pnpm -C apps/api exec vitest run --root ../..",
     "test:unit": "pnpm -C apps/api exec vitest run --root ../.. tests/unit",
-    "test:integration": "pnpm -C apps/api exec vitest run --root ../.. tests/integration"
+    "test:integration": "pnpm -C apps/api exec vitest run --root ../.. tests/integration",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "pnpm": "12.25.1",
     "prettier": "3.10.1",
     "prettier-plugin-tailwindcss": "0.8.1",

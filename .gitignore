@@ -40,3 +40,8 @@ dist/
 
 # Incubyte brief/FAQ/JD: private material, keep out of a public repo
 docs/*.pdf
+
+# test reports
+reports/
+test-results/
+playwright-report/
