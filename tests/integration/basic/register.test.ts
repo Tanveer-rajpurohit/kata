@@ -54,4 +54,22 @@ describe("POST /api/auth/register", () => {
       leaksPassword: false,
     });
   });
+
+  it("should return 409 EMAIL_TAKEN when the email is already registered in a different case", async () => {
+    await request(app)
+      .post("/api/auth/register")
+      .send({ name: "Asha", email: "asha@example.com", password: "correct-horse-battery" });
+
+    const res = await request(app)
+      .post("/api/auth/register")
+      .send({ name: "Asha Two", email: "Asha@Example.COM", password: "another-long-password" });
+
+    const { rows } = await pool.query("SELECT count(*)::int AS n FROM users");
+
+    expect({ status: res.status, code: res.body?.error?.code, userCount: rows[0].n }).toEqual({
+      status: 409,
+      code: "EMAIL_TAKEN",
+      userCount: 1,
+    });
+  });
 });
