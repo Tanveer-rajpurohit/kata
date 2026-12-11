@@ -1,18 +1,9 @@
-import pg from "pg";
 import request from "supertest";
 import { afterAll, describe, expect, it } from "vitest";
-import { createApp } from "../../../apps/api/src/app.js";
-import { loadConfig } from "../../../apps/api/src/config/index.js";
-
-const UNREACHABLE_DATABASE_URL = "postgres://nobody:x@127.0.0.1:1/none";
+import { buildTestApp } from "../../support/build-test-app.js";
 
 describe("GET /health", () => {
-  const config = loadConfig({
-    DATABASE_URL: UNREACHABLE_DATABASE_URL,
-    JWT_SECRET: "x".repeat(32),
-  });
-  const pool = new pg.Pool({ connectionString: UNREACHABLE_DATABASE_URL });
-  const app = createApp({ config, pool });
+  const { app, pool } = buildTestApp();
 
   afterAll(async () => {
     await pool.end();
