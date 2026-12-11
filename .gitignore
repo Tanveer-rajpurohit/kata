@@ -37,3 +37,6 @@ dist/
 
 # assessment docs (not ours to publish)
 *.pdf
+
+# Incubyte brief/FAQ/JD: private material, keep out of a public repo
+docs/*.pdf

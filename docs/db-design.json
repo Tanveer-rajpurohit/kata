@@ -1,0 +1,661 @@
+{
+  "name": "event_ticket_booking",
+  "database": "PostgreSQL 16",
+  "version": "1.1.0",
+  "conventions": {
+    "ids": "uuid, default gen_random_uuid()",
+    "timestamps": "timestamptz, stored in UTC",
+    "money": "integer minor units (paise), never float",
+    "naming": "snake_case tables and columns; API uses camelCase",
+    "time_rules": "business rules compare against $now passed from ClockPort; DB now() is used only for created_at/updated_at defaults",
+    "uuid": "gen_random_uuid() is built in since PG13; no pgcrypto needed",
+    "lock_order": "always lock the events row before any bookings row (book, cancel, release, sweeper, delete). Retry the whole transaction up to 3 times on SQLSTATE 40P01 (deadlock) and 40001 (serialization).",
+    "log_types": "text + CHECK instead of enums for event_log.type, because enum values cannot be dropped"
+  },
+  "extensions": [],
+  "enums": {
+    "user_role": [
+      "USER",
+      "ADMIN"
+    ],
+    "event_category": [
+      "concert",
+      "conference",
+      "sports",
+      "theatre"
+    ],
+    "booking_status": [
+      "HELD",
+      "CONFIRMED",
+      "CANCELLED",
+      "RELEASED",
+      "EXPIRED"
+    ]
+  },
+  "tables": [
+    {
+      "name": "users",
+      "description": "Registered accounts. Registration always creates USER; admins come from a seed script.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()",
+          "primary_key": true
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "checks": [
+            "length(trim(name)) between 1 and 100"
+          ]
+        },
+        {
+          "name": "email",
+          "type": "text",
+          "nullable": false,
+          "checks": [
+            "length(email) <= 254"
+          ]
+        },
+        {
+          "name": "password_hash",
+          "type": "text",
+          "nullable": false,
+          "description": "bcrypt cost 12; API validates password as 8..72 BYTES because bcrypt silently ignores bytes after 72"
+        },
+        {
+          "name": "role",
+          "type": "user_role",
+          "nullable": false,
+          "default": "'USER'"
+        },
+        {
+          "name": "token_version",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "description": "copied into the JWT as 'tv'; bumped on logout or role change so old tokens stop working on checked routes"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "users_email_lower_uq",
+          "unique": true,
+          "expression": "lower(email)",
+          "reason": "case-insensitive unique email; violation maps to 409 EMAIL_TAKEN"
+        }
+      ]
+    },
+    {
+      "name": "events",
+      "description": "Events with a seat count (general admission). Single source of truth for seats_available.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()",
+          "primary_key": true
+        },
+        {
+          "name": "event_code",
+          "type": "text",
+          "nullable": false,
+          "checks": [
+            "event_code ~ '^[A-Za-z0-9-]{3,32}$'"
+          ]
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false,
+          "checks": [
+            "length(trim(name)) between 1 and 200"
+          ]
+        },
+        {
+          "name": "venue",
+          "type": "text",
+          "nullable": false,
+          "checks": [
+            "length(trim(venue)) between 1 and 200"
+          ]
+        },
+        {
+          "name": "category",
+          "type": "event_category",
+          "nullable": false
+        },
+        {
+          "name": "starts_at",
+          "type": "timestamptz",
+          "nullable": false
+        },
+        {
+          "name": "ticket_price_paise",
+          "type": "integer",
+          "nullable": false,
+          "checks": [
+            "ticket_price_paise between 0 and 10000000"
+          ]
+        },
+        {
+          "name": "capacity",
+          "type": "integer",
+          "nullable": false,
+          "checks": [
+            "capacity between 1 and 100000"
+          ],
+          "description": "total seats ever offered; raised by add-seats together with seats_available"
+        },
+        {
+          "name": "seats_available",
+          "type": "integer",
+          "nullable": false,
+          "checks": [
+            "seats_available >= 0",
+            "seats_available <= capacity"
+          ],
+          "description": "written ONLY by book, cancel, release, sweeper and add-seats via conditional UPDATE. PUT /events/:id must reject this field."
+        },
+        {
+          "name": "max_tickets_per_user",
+          "type": "integer",
+          "nullable": false,
+          "default": "10",
+          "checks": [
+            "max_tickets_per_user between 1 and 50"
+          ]
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "nullable": false,
+          "references": "users(id)",
+          "on_delete": "RESTRICT"
+        },
+        {
+          "name": "version",
+          "type": "integer",
+          "nullable": false,
+          "default": "1",
+          "description": "optimistic lock for admin edits: UPDATE ... WHERE id=$1 AND version=$2, set version = version + 1; 0 rows -> 409 EVENT_MODIFIED"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "description": "soft delete. Set only when no HELD or CONFIRMED bookings exist (409 EVENT_HAS_BOOKINGS otherwise). All reads filter deleted_at IS NULL; bookings history stays intact."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "events_event_code_lower_uq",
+          "unique": true,
+          "expression": "lower(event_code)",
+          "reason": "unique code on create and update, case-insensitive; maps to 409 EVENT_CODE_TAKEN; partial so a soft-deleted event frees its code",
+          "where": "deleted_at IS NULL"
+        },
+        {
+          "name": "events_starts_at_idx",
+          "columns": [
+            "starts_at"
+          ],
+          "reason": "upcoming list sorted by start time",
+          "where": "deleted_at IS NULL"
+        },
+        {
+          "name": "events_category_starts_at_idx",
+          "columns": [
+            "category",
+            "starts_at"
+          ],
+          "reason": "category filter in search",
+          "where": "deleted_at IS NULL"
+        },
+        {
+          "name": "events_price_idx",
+          "columns": [
+            "ticket_price_paise"
+          ],
+          "reason": "price range filter",
+          "where": "deleted_at IS NULL"
+        },
+        {
+          "name": "events_name_trgm_idx",
+          "using": "gin",
+          "expression": "lower(name) gin_trgm_ops",
+          "optional": true,
+          "requires_extension": "pg_trgm",
+          "reason": "partial name search with lower(name) LIKE lower($1) ESCAPE '\\\\'; input has \\ % _ escaped and is capped at 100 chars. Skip if dataset is small.",
+          "where": "deleted_at IS NULL"
+        }
+      ],
+      "table_checks": [
+        {
+          "name": "events_invariant_note",
+          "expression": "n/a (cross-table)",
+          "description": "invariant asserted in integration and k6 tests: capacity - seats_available = sum(bookings.tickets) where status in ('HELD','CONFIRMED'). Any drift means seats were lost or returned twice."
+        }
+      ]
+    },
+    {
+      "name": "bookings",
+      "description": "One row per booking attempt that took seats. Price is copied at booking time.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "nullable": false,
+          "default": "gen_random_uuid()",
+          "primary_key": true
+        },
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "users(id)",
+          "on_delete": "RESTRICT"
+        },
+        {
+          "name": "event_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "events(id)",
+          "on_delete": "RESTRICT",
+          "description": "RESTRICT backs up the 409 EVENT_HAS_BOOKINGS rule"
+        },
+        {
+          "name": "tickets",
+          "type": "integer",
+          "nullable": false,
+          "checks": [
+            "tickets between 1 and 50"
+          ]
+        },
+        {
+          "name": "unit_price_paise",
+          "type": "integer",
+          "nullable": false,
+          "checks": [
+            "unit_price_paise >= 0"
+          ]
+        },
+        {
+          "name": "total_price_paise",
+          "type": "bigint",
+          "nullable": false,
+          "checks": [
+            "total_price_paise = unit_price_paise::bigint * tickets"
+          ]
+        },
+        {
+          "name": "status",
+          "type": "booking_status",
+          "nullable": false
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "description": "set only while HELD"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()",
+          "description": "booking date and time"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "table_checks": [
+        {
+          "name": "bookings_expires_iff_held",
+          "expression": "(status = 'HELD') = (expires_at IS NOT NULL)"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "bookings_user_created_idx",
+          "columns": [
+            "user_id",
+            "created_at DESC"
+          ],
+          "reason": "GET /api/bookings/me"
+        },
+        {
+          "name": "bookings_active_event_user_idx",
+          "columns": [
+            "event_id",
+            "user_id"
+          ],
+          "include": [
+            "tickets"
+          ],
+          "where": "status IN ('HELD','CONFIRMED')",
+          "reason": "per-user cap sum runs while the event row is locked; index-only lookup keeps that lock short. Also serves the active-bookings check on delete."
+        },
+        {
+          "name": "bookings_held_expires_idx",
+          "columns": [
+            "expires_at"
+          ],
+          "where": "status = 'HELD'",
+          "reason": "partial index so the sweeper scans only live holds"
+        },
+        {
+          "name": "bookings_one_live_hold_uq",
+          "unique": true,
+          "columns": [
+            "user_id",
+            "event_id"
+          ],
+          "where": "status = 'HELD'",
+          "reason": "one live hold per user per event; maps to 409 HOLD_ALREADY_ACTIVE"
+        }
+      ],
+      "status_transitions": {
+        "HELD": [
+          "CONFIRMED",
+          "RELEASED",
+          "EXPIRED"
+        ],
+        "CONFIRMED": [
+          "CANCELLED"
+        ],
+        "CANCELLED": [],
+        "RELEASED": [],
+        "EXPIRED": []
+      },
+      "transition_notes": "lock the event row first (SELECT ... FOR UPDATE), then one conditional UPDATE bookings ... WHERE status = <from>; seats are returned only when that statement changed a row. HELD -> RELEASED is a user giving a hold back early."
+    },
+    {
+      "name": "idempotency_keys",
+      "description": "Stores the response for a retried POST so it never creates a second booking.",
+      "columns": [
+        {
+          "name": "user_id",
+          "type": "uuid",
+          "nullable": false,
+          "references": "users(id)",
+          "on_delete": "CASCADE"
+        },
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false,
+          "checks": [
+            "length(key) between 8 and 128"
+          ]
+        },
+        {
+          "name": "endpoint",
+          "type": "text",
+          "nullable": false,
+          "description": "e.g. POST /api/events/:id/book"
+        },
+        {
+          "name": "request_hash",
+          "type": "text",
+          "nullable": false,
+          "description": "sha256 of method + path + body; mismatch returns 422 IDEMPOTENCY_KEY_REUSED"
+        },
+        {
+          "name": "response_status",
+          "type": "integer",
+          "nullable": true,
+          "description": "null while the first request is still running"
+        },
+        {
+          "name": "response_body",
+          "type": "jsonb",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "primary_key": [
+        "user_id",
+        "key"
+      ],
+      "indexes": [
+        {
+          "name": "idempotency_keys_created_idx",
+          "columns": [
+            "created_at"
+          ],
+          "reason": "cleanup of keys older than 24 hours"
+        }
+      ],
+      "rules": [
+        "inserted first inside the same transaction as the booking, so a concurrent duplicate blocks on the PK and then sees the stored response",
+        "rows older than 24 hours deleted by the same 30 s timer as the hold sweeper"
+      ]
+    },
+    {
+      "name": "event_log",
+      "description": "Append-only audit log, written in the same transaction as each state change (transactional outbox).",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false,
+          "default": "generated always as identity",
+          "primary_key": true,
+          "description": "ordered; future consumers dedupe on this id"
+        },
+        {
+          "name": "type",
+          "type": "text",
+          "nullable": false,
+          "checks": [
+            "type in ('USER_REGISTERED','EVENT_CREATED','EVENT_UPDATED','EVENT_DELETED','SEATS_ADDED','BOOKING_HELD','BOOKING_CONFIRMED','BOOKING_CANCELLED','HOLD_RELEASED','HOLD_EXPIRED','USER_ROLE_CHANGED')"
+          ]
+        },
+        {
+          "name": "entity_type",
+          "type": "text",
+          "nullable": false,
+          "checks": [
+            "entity_type in ('user','event','booking')"
+          ]
+        },
+        {
+          "name": "entity_id",
+          "type": "uuid",
+          "nullable": false,
+          "description": "no FK, so log rows survive an event delete"
+        },
+        {
+          "name": "actor_user_id",
+          "type": "uuid",
+          "nullable": true,
+          "description": "null for system actions such as the sweeper"
+        },
+        {
+          "name": "payload",
+          "type": "jsonb",
+          "nullable": false,
+          "default": "'{}'::jsonb",
+          "description": "never contains passwords or tokens"
+        },
+        {
+          "name": "request_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamptz",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "event_log_entity_idx",
+          "columns": [
+            "entity_type",
+            "entity_id",
+            "id"
+          ],
+          "reason": "history of one event or booking"
+        },
+        {
+          "name": "event_log_type_created_idx",
+          "columns": [
+            "type",
+            "created_at"
+          ],
+          "reason": "reports by action type"
+        }
+      ],
+      "rules": [
+        "append-only, enforced by grants: app_user has INSERT and SELECT only, no UPDATE or DELETE"
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "from": "events.created_by",
+      "to": "users.id",
+      "type": "many-to-one",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "from": "bookings.user_id",
+      "to": "users.id",
+      "type": "many-to-one",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "from": "bookings.event_id",
+      "to": "events.id",
+      "type": "many-to-one",
+      "on_delete": "RESTRICT"
+    },
+    {
+      "from": "idempotency_keys.user_id",
+      "to": "users.id",
+      "type": "many-to-one",
+      "on_delete": "CASCADE"
+    }
+  ],
+  "triggers": [
+    {
+      "name": "set_updated_at",
+      "tables": [
+        "users",
+        "events",
+        "bookings"
+      ],
+      "timing": "BEFORE UPDATE",
+      "action": "NEW.updated_at = now()",
+      "note": "events.version is bumped in the UPDATE statement, not by trigger, so the WHERE version=$2 check stays explicit"
+    }
+  ],
+  "session_settings": {
+    "how": "set on the role (ALTER ROLE app_user SET ...), not with session SET, so they survive PgBouncer / Supabase transaction pooling. Use SET LOCAL for per-transaction overrides.",
+    "lock_timeout": "2s",
+    "statement_timeout": "5s",
+    "idle_in_transaction_session_timeout": "10s",
+    "timezone": "UTC",
+    "pool_max": 20
+  },
+  "migrations_order": [
+    "001_roles_and_enums",
+    "002_users",
+    "003_events",
+    "004_bookings",
+    "005_idempotency_keys",
+    "006_event_log",
+    "007_updated_at_trigger",
+    "008_grants_and_rls"
+  ],
+  "seed": {
+    "admin": {
+      "email": "admin@example.com",
+      "role": "ADMIN",
+      "password": "from SEED_ADMIN_PASSWORD env var; seed exits non-zero if it is unset or shorter than 12 chars"
+    },
+    "sample_events": "6 upcoming events across all 4 categories, 1 sold out, 1 starting within an hour"
+  },
+  "roles": [
+    {
+      "name": "migrator",
+      "purpose": "owns the schema; used only by migrations",
+      "grants": "ALL"
+    },
+    {
+      "name": "app_user",
+      "purpose": "the API's runtime login (least privilege)",
+      "grants": [
+        "SELECT, INSERT, UPDATE on users, events, bookings",
+        "SELECT, INSERT, DELETE on idempotency_keys",
+        "SELECT, INSERT on event_log",
+        "USAGE on event_log id sequence",
+        "no DDL, no TRUNCATE, no DELETE on users/events/bookings"
+      ]
+    }
+  ],
+  "row_level_security": {
+    "enabled_on": "all tables",
+    "policies": "none",
+    "reason": "only matters if hosted on Supabase: blocks the auto-generated REST API (anon/authenticated keys) entirely. The Express API connects as app_user/owner and is unaffected."
+  },
+  "changelog": {
+    "1.1.0": [
+      "capacity column + seats_available <= capacity; invariant test",
+      "soft delete (deleted_at) instead of hard delete",
+      "lock order rule (event row first) + retry on 40P01/40001",
+      "seats_available not writable through PUT",
+      "events.version optimistic lock for admin edits (409 EVENT_MODIFIED)",
+      "partial covering index for per-user cap",
+      "idle_in_transaction_session_timeout; settings set on role for pooler compatibility",
+      "upper bounds on tickets, price, capacity; total_price bigint",
+      "migrator/app_user roles; event_log append-only by grants",
+      "RLS enabled with no policies (Supabase hosting)",
+      "LIKE wildcard escaping for search",
+      "password 8..72 bytes (bcrypt limit)",
+      "users.token_version for JWT revocation",
+      "RELEASED status, idempotency cleanup, no pgcrypto, seed password required"
+    ]
+  }
+}
