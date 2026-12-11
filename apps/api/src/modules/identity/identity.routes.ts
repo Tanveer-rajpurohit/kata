@@ -1,10 +1,10 @@
 import { Router } from "express";
-import type pg from "pg";
+import type { Pool } from "@repo/db";
 import { createIdentityController } from "./identity.controller.js";
 import { UserRepository } from "./identity.repository.js";
 import { IdentityService } from "./identity.service.js";
 
-export function createIdentityRouter(pool: pg.Pool, jwtSecret: string): Router {
+export function createIdentityRouter(pool: Pool, jwtSecret: string): Router {
   const controller = createIdentityController(
     new IdentityService(new UserRepository(pool), jwtSecret),
   );

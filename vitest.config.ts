@@ -11,11 +11,10 @@ const apiModule = (name: string) =>
 export default defineConfig({
   resolve: {
     alias: {
-      pg: apiModule("pg"),
+      "@repo/db": apiModule("@repo/db"),
       supertest: apiModule("supertest"),
       express: apiModule("express"),
       "@testcontainers/postgresql": apiModule("@testcontainers/postgresql"),
-      "node-pg-migrate": apiModule("node-pg-migrate"),
       bcrypt: apiModule("bcrypt"),
       jsonwebtoken: apiModule("jsonwebtoken"),
     },

@@ -1,4 +1,4 @@
-import type pg from "pg";
+import type { Pool, PoolClient } from "@repo/db";
 
 export type Role = "USER" | "ADMIN";
 
@@ -18,7 +18,7 @@ export interface NewUser {
 }
 
 export class UserRepository {
-  constructor(private readonly db: pg.Pool | pg.PoolClient) {}
+  constructor(private readonly db: Pool | PoolClient) {}
 
   async insert(user: NewUser): Promise<User> {
     const { rows } = await this.db.query<User>(

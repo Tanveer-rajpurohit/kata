@@ -1,11 +1,11 @@
-import pg from "pg";
+import { createPool, type Pool } from "@repo/db";
 import { inject } from "vitest";
 
 // Pool against the shared Testcontainers Postgres started in global-setup.
 export function createTestPool() {
-  return new pg.Pool({ connectionString: inject("databaseUrl") });
+  return createPool(inject("databaseUrl"));
 }
 
-export async function truncateAll(pool: pg.Pool) {
+export async function truncateAll(pool: Pool) {
   await pool.query("TRUNCATE users, event_log RESTART IDENTITY CASCADE");
 }

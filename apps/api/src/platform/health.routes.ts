@@ -1,8 +1,8 @@
 import { Router } from "express";
-import type pg from "pg";
+import type { Pool } from "@repo/db";
 import { AppError } from "./errors.js";
 
-export function createHealthRouter(pool: pg.Pool): Router {
+export function createHealthRouter(pool: Pool): Router {
   const router = Router();
 
   router.get("/health", (_req, res) => {
