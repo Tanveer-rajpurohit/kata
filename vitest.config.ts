@@ -14,6 +14,8 @@ export default defineConfig({
       pg: apiModule("pg"),
       supertest: apiModule("supertest"),
       express: apiModule("express"),
+      "@testcontainers/postgresql": apiModule("@testcontainers/postgresql"),
+      "node-pg-migrate": apiModule("node-pg-migrate"),
     },
   },
   test: {
@@ -21,5 +23,6 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 120_000,
     pool: "forks",
+    globalSetup: ["tests/support/global-setup.ts"],
   },
 });
