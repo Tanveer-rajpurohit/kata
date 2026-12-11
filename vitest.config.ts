@@ -13,6 +13,7 @@ export default defineConfig({
     alias: {
       pg: apiModule("pg"),
       supertest: apiModule("supertest"),
+      express: apiModule("express"),
     },
   },
   test: {
