@@ -7,5 +7,7 @@ export function createTestPool() {
 }
 
 export async function truncateAll(pool: Pool) {
-  await pool.query("TRUNCATE users, event_log RESTART IDENTITY CASCADE");
+  await pool.query(
+    "TRUNCATE users, events, bookings, idempotency_keys, event_log RESTART IDENTITY CASCADE",
+  );
 }

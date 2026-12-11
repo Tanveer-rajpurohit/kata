@@ -24,6 +24,9 @@ export default defineConfig({
     testTimeout: 30_000,
     hookTimeout: 120_000,
     pool: "forks",
+    // Integration files share one Postgres and truncate between tests, so files
+    // must not run in parallel. Concurrency tests still race inside a file.
+    fileParallelism: false,
     globalSetup: ["tests/support/global-setup.ts"],
   },
 });
