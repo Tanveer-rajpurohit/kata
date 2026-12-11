@@ -6,7 +6,10 @@
     "dev": "turbo run dev",
     "lint": "turbo run lint",
     "check-types": "turbo run check-types",
-    "format": "prettier --write \"**/*.{ts,tsx,md}\""
+    "format": "prettier --write \"**/*.{ts,tsx,md}\"",
+    "test": "pnpm -C apps/api exec vitest run --root ../..",
+    "test:unit": "pnpm -C apps/api exec vitest run --root ../.. tests/unit",
+    "test:integration": "pnpm -C apps/api exec vitest run --root ../.. tests/integration"
   },
   "devDependencies": {
     "pnpm": "12.25.1",
@@ -16,6 +19,6 @@
   },
   "packageManager": "pnpm@12.25.1",
   "engines": {
-    "node": ">=26.14.0"
+    "node": ">=22"
   }
 }
