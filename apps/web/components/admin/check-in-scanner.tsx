@@ -10,10 +10,8 @@ const SAME_CODE_COOLDOWN_MS = 3000;
 const SCAN_INTERVAL_MS = 250;
 const RECENT_LIMIT = 8;
 
-type ScanError = Extract<ApiErrorCode, "TICKET_NOT_FOUND" | "TICKET_WRONG_EVENT" | "TICKET_NOT_VALID" | "ALREADY_CHECKED_IN">;
-type Result =
-  | { kind: "admitted"; checkIn: CheckIn }
-  | { kind: "error"; code: ScanError; checkIn?: CheckIn };
+type ScanError = Extract<ApiErrorCode, "TICKET_NOT_FOUND" | "TICKET_WRONG_EVENT" | "TICKET_NOT_VALID">;
+type Result = { kind: "admitted"; checkIn: CheckIn } | { kind: "error"; code: ScanError };
 interface RecentScan {
   id: number;
   at: number;
@@ -31,7 +29,6 @@ type BarcodeDetectorCtor = new (options: { formats: string[] }) => BarcodeDetect
 const barcodeDetector = () => (globalThis as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
 
 const MESSAGES: Record<ScanError, { title: string; body: string }> = {
-  ALREADY_CHECKED_IN: { title: "Already scanned", body: "This ticket was used before. Don't let them in on it again." },
   TICKET_WRONG_EVENT: { title: "Wrong event", body: "This ticket is for a different event." },
   TICKET_NOT_VALID: { title: "Not valid", body: "This booking was cancelled, so the ticket no longer works." },
   TICKET_NOT_FOUND: { title: "Not a Kata ticket", body: "The code doesn't match any ticket. Ask to see it in the app." },
@@ -49,8 +46,9 @@ function useMockCheckIn(eventId: string) {
     if (booking.eventId !== eventId) return { kind: "error", code: "TICKET_WRONG_EVENT" };
     if (booking.status !== "CONFIRMED") return { kind: "error", code: "TICKET_NOT_VALID" };
     const previous = scanned.current.get(booking.id);
-    if (previous) return { kind: "error", code: "ALREADY_CHECKED_IN", checkIn: previous };
-    const checkIn: CheckIn = { bookingId: booking.id, tickets: booking.tickets, holderName: MOCK_USER.name, checkedInAt: new Date().toISOString() };
+    const checkIn: CheckIn = previous
+      ? { ...previous, isFirstScan: false, scanCount: previous.scanCount + 1 }
+      : { bookingId: booking.id, tickets: booking.tickets, holderName: MOCK_USER.name, checkedInAt: new Date().toISOString(), isFirstScan: true, scanCount: 1 };
     scanned.current.set(booking.id, checkIn);
     return { kind: "admitted", checkIn };
   };
@@ -77,8 +75,8 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
     const next = checkIn(code);
     setResult(next);
     setRecent((list) => [{ id: now, at: now, result: next }, ...list].slice(0, RECENT_LIMIT));
-    if (next.kind === "admitted") setAdmitted((n) => n + next.checkIn.tickets);
-    navigator.vibrate?.(next.kind === "admitted" ? 60 : [80, 60, 80]);
+    if (next.kind === "admitted" && next.checkIn.isFirstScan) setAdmitted((n) => n + next.checkIn.tickets);
+    navigator.vibrate?.(next.kind === "admitted" && next.checkIn.isFirstScan ? 60 : [80, 60, 80]);
   };
   const verifyRef = useRef(verify);
   useEffect(() => {
@@ -213,9 +211,9 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
               {recent.map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-4 py-3 text-sm">
                   <span className="flex items-center gap-3">
-                    <span aria-hidden className={`size-2.5 rounded-full ${r.result.kind === "admitted" ? "bg-jet" : "bg-danger"}`} />
+                    <span aria-hidden className={`size-2.5 rounded-full ${r.result.kind === "error" ? "bg-danger" : r.result.checkIn.isFirstScan ? "bg-jet" : "bg-sun ring-1 ring-jet"}`} />
                     {r.result.kind === "admitted"
-                      ? `${r.result.checkIn.holderName}, ${r.result.checkIn.tickets} in`
+                      ? `${r.result.checkIn.holderName}, ${r.result.checkIn.isFirstScan ? `${r.result.checkIn.tickets} in` : `back in (scan ${r.result.checkIn.scanCount})`}`
                       : MESSAGES[r.result.code].title}
                   </span>
                   <span className="tabular-nums text-text-muted">{formatTime(new Date(r.at).toISOString())}</span>
@@ -238,6 +236,19 @@ function ResultPanel({ result }: { result: Result | null }) {
       </div>
     );
   }
+  if (result.kind === "admitted" && !result.checkIn.isFirstScan) {
+    const { holderName, tickets, checkedInAt, scanCount } = result.checkIn;
+    return (
+      <div role="status" aria-live="assertive" className="animate-stamp flex min-h-48 flex-col justify-center rounded-lg border-2 border-jet bg-highlight p-8 text-jet">
+        <p className="type-eyebrow text-jet/70">Scanned before · scan {scanCount}</p>
+        <p className="mt-2 type-title">Re-entry</p>
+        <p className="mt-2 text-lg">
+          {holderName} · admits <span className="font-semibold tabular-nums">{tickets}</span>
+        </p>
+        <p className="mt-4 text-sm font-semibold tabular-nums">First scanned at {formatTime(checkedInAt)}. Let them back in if it&apos;s the same group.</p>
+      </div>
+    );
+  }
   if (result.kind === "admitted") {
     const { holderName, tickets, checkedInAt } = result.checkIn;
     return (
@@ -255,11 +266,6 @@ function ResultPanel({ result }: { result: Result | null }) {
     <div role="alert" className="animate-stamp flex min-h-48 flex-col justify-center rounded-lg bg-danger p-8 text-paper">
       <p className="type-title">{message.title}</p>
       <p className="mt-2 text-paper/90">{message.body}</p>
-      {result.checkIn && (
-        <p className="mt-4 text-sm font-semibold tabular-nums">
-          First scanned at {formatTime(result.checkIn.checkedInAt)} · {result.checkIn.holderName} · {result.checkIn.tickets} people
-        </p>
-      )}
     </div>
   );
 }
