@@ -79,6 +79,12 @@ export interface Event {
   updatedAt: IsoDateTime;
 }
 
+/** GET /api/events query. Visitors without a token get page 1 only, up to 20. */
+export interface EventListQuery {
+  page?: number;
+  limit?: number;
+}
+
 /** GET /api/events/search query. Empty fields are omitted. Lists only upcoming events unless from/to is set. */
 export interface EventSearchQuery {
   q?: string;
@@ -130,6 +136,12 @@ export interface Booking {
   createdAt: IsoDateTime;
 }
 
+/** GET /api/bookings/me query (limit up to 50, default 20). */
+export interface MyBookingsQuery {
+  page?: number;
+  limit?: number;
+}
+
 /** A row of GET /api/bookings/me. */
 export interface MyBooking extends Booking {
   event: Pick<Event, "id" | "name" | "venue" | "startsAt">;
@@ -156,12 +168,11 @@ export interface Page<T> {
   limit: number;
 }
 
-/** Every error code the API can return. Switch on `code`, never on `message`. */
-// ---- Tickets and door check-in (docs/ARCHITECTURE.md §9a) ----
+// ---------- tickets and door check-in (docs/ARCHITECTURE.md §9a) ----------
 
-/** GET /api/bookings/:id/ticket. One QR admits the whole party once. */
+/** GET /api/bookings/:id/ticket. One QR for the whole party; still viewable after scanning. */
 export interface Ticket {
-  bookingId: string;
+  bookingId: Uuid;
   /** KATA1.<bookingId>.<mac>, the QR payload. */
   code: string;
   tickets: number;
@@ -175,23 +186,29 @@ export interface TicketResponse {
 export interface CheckInRequest {
   code: string;
 }
+/** Every scan of a live ticket admits (re-entry is allowed). */
 export interface CheckIn {
-  bookingId: string;
+  bookingId: Uuid;
   tickets: number;
   holderName: string;
+  /** First scan time; later scans do not change it. */
   checkedInAt: IsoDateTime;
+  /** False on re-entry: tell the admin, still let them in. */
+  isFirstScan: boolean;
+  scanCount: number;
 }
 export interface CheckInResponse {
   checkIn: CheckIn;
 }
 
+/** Every error code the API can return, plus NETWORK_ERROR from the client. Switch on `code`, never on `message`. */
 export type ApiErrorCode =
   | "VALIDATION_FAILED"
+  | "NETWORK_ERROR"
   | "TICKET_NOT_AVAILABLE"
   | "TICKET_NOT_FOUND"
   | "TICKET_WRONG_EVENT"
   | "TICKET_NOT_VALID"
-  | "ALREADY_CHECKED_IN"
   | "BOOKING_CHECKED_IN"
   | "INVALID_RESET_TOKEN"
   | "INVALID_CREDENTIALS"
