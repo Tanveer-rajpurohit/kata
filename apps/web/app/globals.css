@@ -1,26 +1,153 @@
 @import "tailwindcss";
 @import "@repo/tailwind-config";
 
-:root {
-  --foreground-rgb: 0, 0, 0;
-  --background-start-rgb: 214, 219, 220;
-  --background-end-rgb: 255, 255, 255;
+/* Tokens from /DESIGN.md. Layer 1 = primitives, layer 2 = semantic roles.
+   Components use the semantic utilities only (bg-surface, text-ink-muted, ...). */
+@theme {
+  --color-paper: #ffffff;
+  --color-mist: #f4f4f2;
+  --color-sage: #e6e6e3;
+  --color-stone: #8a8a86;
+  --color-moss: #666666;
+  --color-jet: #111111;
+  --color-jet-hover: #2b2b2b;
+  --color-ink: #111111;
+  --color-sun: #f8efae;
+  --color-clay: #9a3b1e;
+
+  --color-cat-concert: #bccab3;
+  --color-cat-comedy: #f8efae;
+  --color-cat-sports: #c9d8f0;
+  --color-cat-theatre: #e8c9b8;
+  --color-cat-conference: #e5e5dc;
+  --color-cat-other: #d9d2e3;
+
+  /* semantic */
+  --color-ground: var(--color-paper);
+  --color-surface: var(--color-mist);
+  --color-line: var(--color-mist);
+  --color-text: var(--color-ink);
+  --color-text-muted: var(--color-moss);
+  --color-action: var(--color-jet);
+  --color-action-hover: var(--color-jet-hover);
+  --color-on-action: var(--color-paper);
+  --color-highlight: var(--color-sun);
+  --color-danger: var(--color-clay);
+  /* the bright mark that sits on an action-coloured band (wordmark on the jet band) */
+  --color-mark: var(--color-sun);
+
+  --font-display: var(--font-funnel), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-figtree), ui-sans-serif, sans-serif;
+  --font-numeral: var(--font-dm-serif), ui-serif, serif;
+
+  /* Small, firm corners: print and ticket stock, not app bubbles. */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+
+  --shadow-ticket: 0 1px 0 #0000000d, 0 12px 24px -12px #00000026;
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --foreground-rgb: 255, 255, 255;
-    --background-start-rgb: 0, 0, 0;
-    --background-end-rgb: 0, 0, 0;
-  }
+html {
+  background: var(--color-ground);
+  color: var(--color-text);
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-sage) var(--color-ground);
 }
-
 body {
-  color: rgb(var(--foreground-rgb));
-  background: linear-gradient(
-      to bottom,
-      transparent,
-      rgb(var(--background-end-rgb))
-    )
-    rgb(var(--background-start-rgb));
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+::selection {
+  background: var(--color-sun);
+  color: var(--color-jet);
+}
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--color-ground); }
+::-webkit-scrollbar-thumb { background: var(--color-sage); border-radius: 8px; }
+@media (forced-colors: active) { html { scrollbar-color: auto; } }
+
+:focus-visible {
+  outline: 2px solid var(--color-jet);
+  outline-offset: 2px;
+}
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+/* The ticket: two notches cut where the stub meets the body (DESIGN.md §5). */
+.ticket {
+  --stub: 30%;
+  -webkit-mask:
+    radial-gradient(circle 12px at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 12px at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle 12px at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+    radial-gradient(circle 12px at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+}
+
+@keyframes stamp {
+  from { transform: rotate(-6deg) scale(1.2); opacity: 0; }
+  to { transform: rotate(-6deg) scale(1); opacity: 1; }
+}
+@keyframes tear {
+  to { transform: translate(24px, 16px) rotate(8deg); opacity: 0; }
+}
+@keyframes ticket-in {
+  from { transform: translateY(16px); opacity: 0; }
+}
+.animate-stamp { animation: stamp 240ms var(--ease-out-expo) both; }
+.animate-tear { animation: tear 320ms var(--ease-out-expo) forwards; }
+.animate-ticket-in { animation: ticket-in 280ms var(--ease-out-expo) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-stamp, .animate-tear, .animate-ticket-in { animation-duration: 1ms; }
+  .animate-tear { animation: none; opacity: 0; }
+  * { transition-duration: 1ms !important; }
+}
+
+/* Shared component classes (DESIGN.md §6). */
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 48px; padding: 0 24px; border-radius: var(--radius-md);
+    font-weight: 600; font-size: 15px;
+    transition: background-color 140ms var(--ease-out-expo), transform 140ms var(--ease-out-expo), border-color 140ms;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); }
+  .btn:active:not(:disabled) { transform: translateY(0) scale(0.98); }
+  .btn:disabled { cursor: not-allowed; background: var(--color-mist); color: var(--color-moss); border-color: transparent; }
+  .btn-primary { background: var(--color-action); color: var(--color-on-action); }
+  .btn-primary:hover:not(:disabled) { background: var(--color-action-hover); }
+  .btn-secondary { background: var(--color-paper); color: var(--color-jet); border: 1px solid var(--color-jet); }
+  .btn-secondary:hover:not(:disabled) { background: var(--color-mist); }
+  .btn-danger { background: var(--color-clay); color: var(--color-paper); }
+  .btn-danger:hover:not(:disabled) { background: #7f2f17; }
+
+  .chip {
+    min-height: 44px; padding: 0 16px; border-radius: var(--radius-sm);
+    background: var(--color-mist); font-size: 14px; font-weight: 500;
+    transition: background-color 140ms var(--ease-out-expo);
+  }
+  .chip:hover { background: var(--color-sage); }
+  .chip[aria-pressed="true"] { background: var(--color-jet); color: var(--color-paper); }
+
+  .field {
+    min-height: 48px; padding: 0 16px; border-radius: var(--radius-sm);
+    background: var(--color-mist); border: 1px solid transparent;
+    font-weight: 400; font-size: 16px; caret-color: var(--color-jet);
+  }
+  .field::placeholder { color: var(--color-moss); }
+  .field:focus-visible { border-color: var(--color-jet); }
+}
+
+/* Relieve: logo wordmark only (DESIGN.md §10). Demo font, personal use only, so the
+   file is gitignored; without it the wordmark falls back to DM Serif Display. */
+@font-face {
+  font-family: "Relieve";
+  src: url("/fonts/relieve.ttf") format("truetype");
+  font-display: swap;
+}
+@theme {
+  --font-logo: "Relieve", var(--font-dm-serif), ui-serif, serif;
 }
