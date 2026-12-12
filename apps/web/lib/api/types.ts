@@ -157,8 +157,42 @@ export interface Page<T> {
 }
 
 /** Every error code the API can return. Switch on `code`, never on `message`. */
+// ---- Tickets and door check-in (docs/ARCHITECTURE.md §9a) ----
+
+/** GET /api/bookings/:id/ticket. One QR admits the whole party once. */
+export interface Ticket {
+  bookingId: string;
+  /** KATA1.<bookingId>.<mac>, the QR payload. */
+  code: string;
+  tickets: number;
+  checkedInAt: IsoDateTime | null;
+}
+export interface TicketResponse {
+  ticket: Ticket;
+}
+
+/** POST /api/events/:id/check-in body. */
+export interface CheckInRequest {
+  code: string;
+}
+export interface CheckIn {
+  bookingId: string;
+  tickets: number;
+  holderName: string;
+  checkedInAt: IsoDateTime;
+}
+export interface CheckInResponse {
+  checkIn: CheckIn;
+}
+
 export type ApiErrorCode =
   | "VALIDATION_FAILED"
+  | "TICKET_NOT_AVAILABLE"
+  | "TICKET_NOT_FOUND"
+  | "TICKET_WRONG_EVENT"
+  | "TICKET_NOT_VALID"
+  | "ALREADY_CHECKED_IN"
+  | "BOOKING_CHECKED_IN"
   | "INVALID_RESET_TOKEN"
   | "INVALID_CREDENTIALS"
   | "UNAUTHENTICATED"
