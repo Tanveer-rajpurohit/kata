@@ -26,6 +26,11 @@ describe("RATE_LIMITS", () => {
     expect(loadConfig({ ...validEnv, NODE_ENV: "development", RATE_LIMITS: "off" }).RATE_LIMITS).toBe("off");
   });
 
+  // NODE_ENV defaults to development, so a prod box with it unset must not slip through.
+  it("should refuse limits off when NODE_ENV is not set explicitly", () => {
+    expect(() => loadConfig({ ...validEnv, RATE_LIMITS: "off" })).toThrow(/RATE_LIMITS/);
+  });
+
   it("should refuse to start with limits off in production", () => {
     expect(() => loadConfig({ ...validEnv, NODE_ENV: "production", RATE_LIMITS: "off" })).toThrow(/RATE_LIMITS/);
   });
