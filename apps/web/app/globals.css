@@ -126,7 +126,8 @@ p { text-wrap: pretty; }
   transform: translateY(2px);
   box-shadow: inset 0 1px 0 #ffffff1f, 0 0 0 #000000;
 }
-.animate-photo-drift { animation: photo-drift 90s linear infinite; }
+/* Negative delay: the page opens mid-loop, never on the first photo at the top edge. */
+.animate-photo-drift { animation: photo-drift 90s linear -37s infinite; }
 .animate-hero-settle { animation: hero-settle 1200ms var(--ease-out-expo) both; }
 .animate-fan-in { animation: fan-in 520ms var(--ease-out-expo) both; }
 

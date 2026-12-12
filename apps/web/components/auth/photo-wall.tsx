@@ -9,7 +9,7 @@ export function PhotoWall() {
   const loop = [...EVENT_PHOTOS, ...EVENT_PHOTOS];
   return (
     <aside aria-label="Recent events" className="relative hidden h-dvh overflow-hidden bg-surface lg:block">
-      <div className="animate-photo-drift [animation-delay:-37s] flex flex-col items-center gap-24 py-12">
+      <div className="animate-photo-drift flex flex-col items-center gap-24 py-12">
         {loop.map((photo, i) => (
           <figure key={`${photo.src}-${i}`} className={`${photo.width} overflow-hidden rounded-md`} aria-hidden={i >= EVENT_PHOTOS.length}>
             <Image

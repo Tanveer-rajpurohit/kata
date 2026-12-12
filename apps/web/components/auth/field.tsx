@@ -36,7 +36,7 @@ export function Field({ label, hint, error, type = "text", ...input }: FieldProp
             // "Show"/"Hide", not "Show password": tests and screen readers find the input by the label "Password".
             aria-label={isRevealed ? "Hide" : "Show"}
             aria-controls={id}
-            className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-sm text-text-muted transition-colors duration-150 hover:bg-sage hover:text-text"
+            className="absolute right-1 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-sm text-text-muted transition-colors duration-150 hover:text-text"
           >
             <EyeIcon isOpen={!isRevealed} />
           </button>
