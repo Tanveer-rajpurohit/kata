@@ -100,7 +100,38 @@ p { text-wrap: pretty; }
 .animate-tear { animation: tear 320ms var(--ease-out-expo) forwards; }
 .animate-ticket-in { animation: ticket-in 280ms var(--ease-out-expo) both; }
 
+/* Auth photo wall: the list is doubled, so -50% lands exactly on the copy. */
+@keyframes photo-drift {
+  to { transform: translateY(-50%); }
+}
+/* Mobile auth header: the photo settles from a slight zoom. */
+@keyframes hero-settle {
+  from { transform: scale(1.08); }
+}
+/* Start screen: tickets rise into the fan one after another. */
+@keyframes fan-in {
+  from { transform: translateY(48px); opacity: 0; }
+}
+/* box-shadow is clipped by the ticket mask; a filter on a wrapper follows the notches.
+   Two layers: a tight contact line and a soft lift. */
+.drop-shadow-ticket {
+  filter: drop-shadow(0 1px 1px #0000001a) drop-shadow(0 16px 20px #00000024);
+}
+/* Primary buttons get a pressable face: a light top edge and a darker lip that
+   disappears on press, so the button reads as moving down, not fading. */
+.btn-tactile {
+  box-shadow: inset 0 1px 0 #ffffff1f, 0 2px 0 #000000;
+}
+.btn-tactile:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: inset 0 1px 0 #ffffff1f, 0 0 0 #000000;
+}
+.animate-photo-drift { animation: photo-drift 90s linear infinite; }
+.animate-hero-settle { animation: hero-settle 1200ms var(--ease-out-expo) both; }
+.animate-fan-in { animation: fan-in 520ms var(--ease-out-expo) both; }
+
 @media (prefers-reduced-motion: reduce) {
+  .animate-photo-drift, .animate-hero-settle, .animate-fan-in { animation: none; }
   .animate-stamp, .animate-tear, .animate-ticket-in { animation-duration: 1ms; }
   .animate-tear { animation: none; opacity: 0; }
   * { transition-duration: 1ms !important; }
