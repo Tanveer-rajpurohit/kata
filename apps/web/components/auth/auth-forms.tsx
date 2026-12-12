@@ -11,9 +11,14 @@ import { Field } from "./field";
 
 type AccountType = "member" | "admin";
 
-/** Only same-site paths: an open redirect would let a link send people anywhere after login. */
+/**
+ * Only same-site paths: an open redirect would let a link send people anywhere after login.
+ * Browsers read "/\evil.com" as "//evil.com", so backslashes and control characters are refused too.
+ */
 function safeNext(next: string | null, fallback: string): string {
-  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
+  if (!next || !next.startsWith("/") || [...next].some((ch) => ch === "\\" || ch.charCodeAt(0) < 0x20)) return fallback;
+  const url = new URL(next, window.location.origin);
+  return url.origin === window.location.origin ? url.pathname + url.search + url.hash : fallback;
 }
 
 const homeFor = (user: User) => (user.role === "ADMIN" ? "/admin/events" : "/");
