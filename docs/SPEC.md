@@ -168,6 +168,17 @@ Each slice: migration + repository + service + route + tests, then UI where mark
   - [ ] Loading, empty and error states on every list; works at 360 px and at desktop widths.
   - [ ] Playwright: register, search, book 2, see in My Bookings, cancel. Admin: create event, add seats.
 
+### Slice 13: QR tickets and door check-in (extra) (M)
+- **Endpoints:** `GET /api/bookings/:id/ticket`, `POST /api/events/:id/check-in` (admin). Design: ARCHITECTURE.md §9a.
+- **Acceptance:**
+  - [x] A confirmed booking returns a stable signed code `KATA1.<id>.<mac>`; a hold returns 409 `TICKET_NOT_AVAILABLE`; another user's booking returns 404.
+  - [x] First scan admits (200, holder name, party size, time) and logs `TICKET_CHECKED_IN`.
+  - [x] Every later scan returns 409 `ALREADY_CHECKED_IN` with the first scan time.
+  - [x] Forged or tampered code returns 404 `TICKET_NOT_FOUND`; another event's ticket 409 `TICKET_WRONG_EVENT`; cancelled 409 `TICKET_NOT_VALID`; non-admin 403.
+  - [x] 8 simultaneous scans of one ticket admit exactly once.
+  - [x] A checked-in booking cannot be cancelled (409 `BOOKING_CHECKED_IN`).
+  - [ ] Web: ticket view with QR and download; admin scanner per event (camera with typed fallback).
+
 ### Slice 12: Holds (extra) (M)
 - **Endpoints:** `POST /api/events/:id/hold`, `POST /api/bookings/:id/confirm`, `POST /api/bookings/:id/release`, plus the sweeper.
 - **Acceptance:**

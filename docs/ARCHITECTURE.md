@@ -84,13 +84,13 @@ are tested exactly as they run.
 
 All timestamps are `timestamptz` stored in UTC. Money is integer minor units (paise), never floats.
 
-Full column-level schema: [db-design.json](./db-design.json) (v1.1.0).
+Full column-level schema: [db-design.json](./db-design.json) (v1.2.0).
 
 **users:** id, name, email (unique, case-insensitive via `lower(email)` index), password_hash, role (`USER` | `ADMIN`), token_version (bumped on logout or role change, checked against the JWT), created_at
 
 **events:** id, event_code (unique among non-deleted, case-insensitive), name, venue, category (`concert` | `conference` | `sports` | `theatre`), starts_at, ticket_price_paise (0 to 10,000,000), capacity (1 to 100,000), seats_available (`CHECK 0 <= seats_available <= capacity`), max_tickets_per_user, created_by, version (optimistic lock for admin edits), created_at, updated_at, deleted_at (soft delete)
 
-**bookings:** id, user_id, event_id (FK `ON DELETE RESTRICT`), tickets (1 to 50), unit_price_paise, total_price_paise (bigint), status (`HELD` | `CONFIRMED` | `CANCELLED` | `RELEASED` | `EXPIRED`), expires_at (only for HELD, `CHECK` that it is set iff HELD), created_at, updated_at
+**bookings:** id, user_id, event_id (FK `ON DELETE RESTRICT`), tickets (1 to 50), unit_price_paise, total_price_paise (bigint), status (`HELD` | `CONFIRMED` | `CANCELLED` | `RELEASED` | `EXPIRED`), expires_at (only for HELD, `CHECK` that it is set iff HELD), checked_in_at + checked_in_by (door check-in, set together, only on CONFIRMED), created_at, updated_at
 
 **Invariant (asserted in tests):** `capacity - seats_available = sum(tickets) of HELD + CONFIRMED bookings`. Drift means seats were lost or returned twice.
 
@@ -251,6 +251,37 @@ Hold flow (the BookMyShow "you have 5:00 to pay" pattern, applied to a seat coun
 
 v1 swept "before any booking or seat read". That turned every `GET /events` into a write, broke caching, and put write contention on the read path. v2 never writes on reads.
 
+## 9a. Tickets and door check-in
+
+Each CONFIRMED booking has one QR ticket that admits the whole party (`tickets` people) once.
+
+**The code.** `KATA1.<bookingId>.<mac>`, where `mac` is the first 128 bits of `HMAC-SHA256(JWT_SECRET, "ticket:v1:" + bookingId)`, base64url. Nothing is stored per ticket: the server can always recompute it, and nobody can forge one for a booking id they guessed. The `ticket:v1:` prefix keeps the MAC apart from JWT signatures that share the secret. `KATA1` versions the format.
+
+- `GET /api/bookings/:id/ticket` (owner): `{ ticket: { bookingId, code, tickets, checkedInAt } }`. A HELD booking returns 409 `TICKET_NOT_AVAILABLE` (a hold is not a ticket yet); someone else's booking returns 404.
+- `POST /api/events/:id/check-in` (admin), body `{ code }`: verify the MAC (constant-time), then one statement:
+
+```sql
+UPDATE bookings b SET checked_in_at = $now, checked_in_by = $admin
+  FROM users u
+ WHERE b.id = $bookingId AND b.event_id = $eventId
+   AND b.status = 'CONFIRMED' AND b.checked_in_at IS NULL
+   AND u.id = b.user_id
+RETURNING b.id, b.tickets, u.name, b.checked_in_at;
+```
+
+One row means admitted (200, logs `TICKET_CHECKED_IN` in the same transaction). Zero rows: read the booking once to pick the answer.
+
+| Case | Response |
+|---|---|
+| Bad format or wrong MAC | 404 `TICKET_NOT_FOUND` (same answer for forged and unknown) |
+| Ticket for another event | 409 `TICKET_WRONG_EVENT` |
+| Already scanned | 409 `ALREADY_CHECKED_IN`, details `{ checkedInAt, holderName, tickets }` |
+| Cancelled, released or expired | 409 `TICKET_NOT_VALID` |
+
+The `checked_in_at IS NULL` guard is what makes two doors scanning the same QR at the same instant admit exactly once (tested with 8 parallel scans). A checked-in booking cannot be cancelled (409 `BOOKING_CHECKED_IN`), and `CHECK (checked_in_at IS NULL OR status = 'CONFIRMED')` backs that up in the database.
+
+The scanner page uses the browser's `BarcodeDetector` with the camera where available, and falls back to typing the code.
+
 ## 10. Action log (event-driven design)
 
 Every state change writes a row to `event_log` inside the same transaction as the change. This is the transactional outbox pattern: if the change fails, the log entry is rolled back too, so the log always matches the real data.
@@ -261,6 +292,7 @@ Event types:
 - EVENT_CREATED, EVENT_UPDATED, EVENT_DELETED
 - SEATS_ADDED
 - BOOKING_HELD, BOOKING_CONFIRMED, BOOKING_CANCELLED, HOLD_RELEASED, HOLD_EXPIRED
+- TICKET_CHECKED_IN
 
 Future step (not built): a relay that reads the log and publishes to a message broker such as Kafka, for notifications or analytics. Consumers would have to treat messages as at-least-once and dedupe on `event_log.id`.
 
@@ -286,11 +318,13 @@ Future step (not built): a relay that reads the log and publishes to a message b
 
 Auth: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
 
-Events (protected): `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id`, `POST /api/events` (admin), `PUT /api/events/:id` (admin), `DELETE /api/events/:id` (admin), `POST /api/events/:id/add-seats` (admin)
+Events (protected, except the first page of `GET /api/events`, which is public): `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id`, `POST /api/events` (admin), `PUT /api/events/:id` (admin), `DELETE /api/events/:id` (admin), `POST /api/events/:id/add-seats` (admin)
 
 Bookings (protected): `POST /api/events/:id/book`, `GET /api/bookings/me`, `POST /api/bookings/:id/cancel`
 
 Holds (extra): `POST /api/events/:id/hold`, `POST /api/bookings/:id/confirm`, `POST /api/bookings/:id/release`
+
+Tickets (extra): `GET /api/bookings/:id/ticket`, `POST /api/events/:id/check-in` (admin)
 
 Ops: `GET /health` (process up), `GET /ready` (database reachable)
 

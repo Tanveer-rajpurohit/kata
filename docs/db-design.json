@@ -1,7 +1,7 @@
 {
   "name": "event_ticket_booking",
   "database": "PostgreSQL 16",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "conventions": {
     "ids": "uuid, default gen_random_uuid()",
     "timestamps": "timestamptz, stored in UTC",
@@ -326,6 +326,19 @@
           "type": "timestamptz",
           "nullable": true,
           "description": "set only while HELD"
+        },
+        {
+          "name": "checked_in_at",
+          "type": "timestamptz",
+          "nullable": true,
+          "description": "door check-in time (migration 011). Set once by a conditional UPDATE ... WHERE checked_in_at IS NULL; CHECK (checked_in_at IS NULL OR status = 'CONFIRMED')"
+        },
+        {
+          "name": "checked_in_by",
+          "type": "uuid",
+          "nullable": true,
+          "references": "users.id ON DELETE RESTRICT",
+          "description": "admin who scanned the ticket; CHECK set together with checked_in_at"
         },
         {
           "name": "created_at",
