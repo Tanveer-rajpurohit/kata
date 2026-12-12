@@ -17,3 +17,8 @@ export const AUTH_LIMITS = {
   forgotPerEmail: { name: "forgot:email", limit: 3, windowMs: HOUR },
   resetPerIp: { name: "reset:ip", limit: 10, windowMs: 15 * MINUTE },
 } satisfies Record<string, RateLimitRule>;
+
+// Per user, not per IP: a logged-in scalper behind many IPs is still one user.
+export const BOOKING_LIMITS = {
+  bookPerUser: { name: "book:user", limit: 20, windowMs: MINUTE },
+} satisfies Record<string, RateLimitRule>;

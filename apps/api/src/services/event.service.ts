@@ -54,7 +54,7 @@ export class EventService {
   async remove(id: string, adminId: string): Promise<void> {
     await withTransaction(this.deps.pool, async (client) => {
       const events = new EventRepository(client);
-      if (!(await events.lockForDelete(id))) throw notFound();
+      if (!(await events.lockById(id))) throw notFound();
       if (await events.hasActiveBookings(id)) {
         throw new AppError(409, "EVENT_HAS_BOOKINGS", "Cancel the active bookings before deleting this event");
       }

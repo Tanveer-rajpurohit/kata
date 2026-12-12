@@ -3,6 +3,8 @@ import helmet from "helmet";
 import type { Pool } from "@repo/db";
 import type { Config } from "./config/index.js";
 import { createAuthGuard } from "./middlewares/auth.middleware.js";
+import { createBookingRouter } from "./routes/booking.routes.js";
+import { BookingService } from "./services/booking.service.js";
 import { createEventRouter } from "./routes/event.routes.js";
 import { EventService } from "./services/event.service.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
@@ -55,6 +57,7 @@ export function createApp(deps: AppDeps): Express {
   app.use(
     createEventRouter({ service: new EventService({ pool, clock }), requireAuth, requireAdmin: requireRole("ADMIN") }),
   );
+  app.use(createBookingRouter({ service: new BookingService({ pool, clock }), limiter, requireAuth }));
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

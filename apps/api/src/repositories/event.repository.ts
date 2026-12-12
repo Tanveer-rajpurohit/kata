@@ -74,10 +74,27 @@ export class EventRepository {
     });
   }
 
-  /** Row lock first, so a booking cannot slip in between the check and the delete. */
-  async lockForDelete(id: string): Promise<boolean> {
-    const { rows } = await this.db.query("SELECT 1 FROM events WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [id]);
-    return rows.length > 0;
+  // Lock order everywhere (book, cancel, delete, sweeper): event row first,
+  // then bookings. One order means no deadlocks between those paths.
+  async lockById(id: string): Promise<Event | undefined> {
+    const { rows } = await this.db.query<Event>(
+      `SELECT ${EVENT_COLUMNS} FROM events WHERE id = $1 AND deleted_at IS NULL FOR UPDATE`,
+      [id],
+    );
+    return rows[0];
+  }
+
+  /** Conditional even under the row lock: the CHECK (seats >= 0) is the last guard, this is the first. */
+  async takeSeats(id: string, tickets: number): Promise<boolean> {
+    const { rowCount } = await this.db.query(
+      "UPDATE events SET seats_available = seats_available - $2 WHERE id = $1 AND seats_available >= $2",
+      [id, tickets],
+    );
+    return rowCount === 1;
+  }
+
+  async returnSeats(id: string, tickets: number): Promise<void> {
+    await this.db.query("UPDATE events SET seats_available = seats_available + $2 WHERE id = $1", [id, tickets]);
   }
 
   async hasActiveBookings(id: string): Promise<boolean> {

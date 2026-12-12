@@ -11,3 +11,11 @@ export function limitByIp(limiter: RateLimiter, rule: RateLimitRule): RequestHan
     next();
   };
 }
+
+/** For authenticated routes: must run after requireAuth. */
+export function limitByUser(limiter: RateLimiter, rule: RateLimitRule): RequestHandler {
+  return async (req, _res, next) => {
+    await limiter.consume(rule, req.user!.id);
+    next();
+  };
+}
