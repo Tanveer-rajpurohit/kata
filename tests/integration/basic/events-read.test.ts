@@ -60,6 +60,36 @@ describe("listing, reading and searching events", () => {
     });
   });
 
+  // Visitors can look before they sign up: the first page of upcoming events,
+  // up to 20, is public. Anything more needs an account.
+  describe("GET /api/events without logging in", () => {
+    it("should list the upcoming events, soonest first", async () => {
+      const res = await request(app).get("/api/events");
+      expect({ status: res.status, names: res.body.items.map((e: { name: string }) => e.name) }).toEqual({
+        status: 200,
+        names: ["Rock Night", "Hamlet", "100% Rock", "TechConf", "Cricket Final"],
+      });
+    });
+
+    it("should allow a page size of up to 20", async () => {
+      const res = await request(app).get("/api/events?limit=20");
+      expect({ status: res.status, limit: res.body.limit }).toEqual({ status: 200, limit: 20 });
+    });
+
+    it("should return 401 for a page size above 20", async () => {
+      expectError(await request(app).get("/api/events?limit=21"), 401, "UNAUTHENTICATED");
+    });
+
+    it("should return 401 for any page after the first", async () => {
+      expectError(await request(app).get("/api/events?page=2"), 401, "UNAUTHENTICATED");
+    });
+
+    it("should keep search and event details behind login", async () => {
+      expectError(await request(app).get("/api/events/search?q=rock"), 401, "UNAUTHENTICATED");
+      expectError(await request(app).get(`/api/events/${ids.rock}`), 401, "UNAUTHENTICATED");
+    });
+  });
+
   describe("GET /api/events/:id", () => {
     it("should return one event", async () => {
       const res = await request(app).get(`/api/events/${ids.rock}`).set(bearer(user.token));

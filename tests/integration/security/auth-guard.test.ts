@@ -28,9 +28,9 @@ describe("authentication and authorization guards", () => {
     await pool.end();
   });
 
-  // Every non-auth endpoint is protected (the brief marks events as protected too).
+  // Every non-auth endpoint is protected, except the first page of upcoming
+  // events (public teaser, see events-read.test.ts). A bad token is still a 401 there.
   it.each([
-    ["GET", "/api/events"],
     ["GET", "/api/events/search"],
     ["GET", "/api/bookings/me"],
     ["POST", "/api/events/00000000-0000-4000-8000-000000000000/book"],
