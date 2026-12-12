@@ -50,6 +50,20 @@ describe("canCancel", () => {
     expect(canCancel({ status: "CONFIRMED" }, { startsAt: NOW }, NOW)).toBe(false);
   });
 
+  it("should close cancellation 5 hours before the start, to the millisecond", () => {
+    const FIVE_HOURS = 5 * 3_600_000;
+    const startsAt = (ms: number) => ({ startsAt: new Date(NOW.getTime() + ms) });
+    expect({
+      justBefore: canCancel({ status: "CONFIRMED" }, startsAt(FIVE_HOURS + 1), NOW),
+      atCutoff: canCancel({ status: "CONFIRMED" }, startsAt(FIVE_HOURS), NOW),
+      inside: canCancel({ status: "CONFIRMED" }, startsAt(FIVE_HOURS - 60_000), NOW),
+    }).toEqual({ justBefore: true, atCutoff: false, inside: false });
+  });
+
+  it("should refuse a booking whose ticket was already scanned at the door", () => {
+    expect(canCancel({ status: "CONFIRMED", checkedInAt: NOW }, { startsAt: FUTURE }, NOW)).toBe(false);
+  });
+
   it.each(["CANCELLED", "EXPIRED", "RELEASED", "HELD"] as const)(
     "should refuse a %s booking",
     (status) => {

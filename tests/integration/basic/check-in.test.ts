@@ -47,6 +47,12 @@ describe("tickets and check-in", () => {
       expect(res.body.ticket.code).toMatch(/^KATA1\.[0-9a-f-]{36}\.[A-Za-z0-9_-]+$/);
     });
 
+    it("should mark a scanned booking as not cancellable in My bookings", async () => {
+      await scan(await codeOf(await book()));
+      const res = await request(app).get("/api/bookings/me").set(bearer(user.token));
+      expect(res.body.items[0].canCancel).toBe(false);
+    });
+
     it("should name the event and the holder, so the ticket page needs no second lookup", async () => {
       const res = await ticketOf(await book());
       expect({ eventId: res.body.ticket.eventId, holderName: res.body.ticket.holderName }).toEqual({ eventId, holderName: "Test User" });
