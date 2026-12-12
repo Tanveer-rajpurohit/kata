@@ -75,6 +75,8 @@ export interface Event {
   maxTicketsPerUser: number;
   /** Optimistic-lock version; send it back on PUT. */
   version: number;
+  /** Uploaded photo (MinIO/S3); null until an admin adds one. */
+  imageUrl: string | null;
   createdAt: IsoDateTime;
   updatedAt: IsoDateTime;
 }
@@ -173,6 +175,9 @@ export interface Page<T> {
 /** GET /api/bookings/:id/ticket. One QR for the whole party; still viewable after scanning. */
 export interface Ticket {
   bookingId: Uuid;
+  eventId: Uuid;
+  /** Printed on the ticket and shown to door staff. */
+  holderName: string;
   /** KATA1.<bookingId>.<mac>, the QR payload. */
   code: string;
   tickets: number;
@@ -205,6 +210,8 @@ export interface CheckInResponse {
 export type ApiErrorCode =
   | "VALIDATION_FAILED"
   | "NETWORK_ERROR"
+  | "UNSUPPORTED_IMAGE"
+  | "STORAGE_UNAVAILABLE"
   | "TICKET_NOT_AVAILABLE"
   | "TICKET_NOT_FOUND"
   | "TICKET_WRONG_EVENT"

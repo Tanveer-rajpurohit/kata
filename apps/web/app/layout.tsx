@@ -3,6 +3,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Figtree, Funnel_Display } from "next/font/google";
 import { preload } from "react-dom";
+import { QueryProvider } from "../components/query-provider";
 import { SmoothScroll } from "../components/smooth-scroll";
 import { jsonLd, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "../lib/site";
 
@@ -42,7 +43,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${figtree.variable} ${funnel.variable} ${dmSerif.variable}`}>
       <body>
-        <SmoothScroll>{children}</SmoothScroll>
+        <QueryProvider>
+          <SmoothScroll>{children}</SmoothScroll>
+        </QueryProvider>
         {/* Who we are, for search and answer engines. */}
         <script
           type="application/ld+json"

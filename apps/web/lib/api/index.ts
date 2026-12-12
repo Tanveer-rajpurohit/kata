@@ -1,5 +1,5 @@
 /** Public surface of the API layer: import from "lib/api", not from the files inside. */
-export { getAccessToken, newIdempotencyKey, setAccessToken } from "./client";
+export { getAccessToken, newIdempotencyKey, type Session } from "./client";
 export { authService } from "./services/auth.service";
 export { bookingsService } from "./services/bookings.service";
 export { eventsService } from "./services/events.service";
