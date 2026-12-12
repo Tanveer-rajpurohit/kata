@@ -65,7 +65,7 @@ const server = createApp({
   pool,
   mailer,
   storage,
-  rateLimits: { enabled: true, store: redis ? new RedisRateLimitStore(redis) : undefined },
+  rateLimits: { enabled: config.RATE_LIMITS === "on", store: redis ? new RedisRateLimitStore(redis) : undefined },
   readinessChecks: redis ? { redis: () => redis.ping() } : {},
 }).listen(config.PORT, () => {
   logger.info(`api listening on port ${config.PORT}`);

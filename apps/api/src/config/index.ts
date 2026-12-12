@@ -13,6 +13,8 @@ const configSchema = z.object({
     }),
   // Unset: rate limits live in process memory (fine for one dev instance only).
   REDIS_URL: z.string().optional(),
+  // "off" only for local e2e runs, which register many accounts from one IP.
+  RATE_LIMITS: z.enum(["on", "off"]).default("on"),
   // Number of reverse proxies in front of the API. 0 means X-Forwarded-For is
   // ignored; trusting it without a proxy lets any client pick its own IP.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
@@ -37,8 +39,13 @@ const configSchema = z.object({
 
 export type Config = z.infer<typeof configSchema>;
 
+const productionKeepsLimits = (c: Config) => c.NODE_ENV !== "production" || c.RATE_LIMITS === "on";
+
 export function loadConfig(env: Record<string, string | undefined>): Config {
-  const parsed = configSchema.safeParse(env);
+  const parsed = configSchema.refine(productionKeepsLimits, {
+    message: "cannot be off in production",
+    path: ["RATE_LIMITS"],
+  }).safeParse(env);
   if (!parsed.success) {
     const problems = parsed.error.issues
       .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
