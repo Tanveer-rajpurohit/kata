@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthShell } from "../../components/auth/auth-shell";
 import { RegisterForm } from "../../components/auth/auth-forms";
 
-export const metadata: Metadata = { title: "Create account · Kata" };
+export const metadata: Metadata = { title: "Create account" };
 
 export default function RegisterPage() {
   return (

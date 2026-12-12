@@ -9,6 +9,7 @@ const DEMO_DELAY_MS = 900;
 const MIN_PASSWORD_LENGTH = 8;
 
 type Phase = "idle" | "submitting" | "done";
+type AccountType = "member" | "admin";
 
 interface DemoSubmit {
   phase: Phase;
@@ -34,6 +35,28 @@ function SubmitButton({ phase, label }: { phase: Phase; label: string }) {
   );
 }
 
+/**
+ * Member or admin. A segmented control (radio group), not a separate page, so the
+ * form keeps what was typed when switching. Admins get their own area after sign-in.
+ */
+function AccountTypeSwitch({ value, onChange }: { value: AccountType; onChange: (v: AccountType) => void }) {
+  const options: [AccountType, string][] = [["member", "Member"], ["admin", "Admin"]];
+  return (
+    <fieldset className="grid grid-cols-2 gap-1 rounded-md bg-surface p-1">
+      <legend className="sr-only">Account type</legend>
+      {options.map(([v, label]) => (
+        <label
+          key={v}
+          className="flex min-h-10 cursor-pointer items-center justify-center rounded-sm text-sm font-semibold text-text-muted transition-colors duration-150 has-[:checked]:bg-paper has-[:checked]:text-text has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-jet"
+        >
+          <input type="radio" name="accountType" value={v} checked={value === v} onChange={() => onChange(v)} className="sr-only" />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
 function DemoNotice({ children }: { children: React.ReactNode }) {
   return (
     <p role="status" className="animate-ticket-in rounded-sm bg-highlight px-4 py-3 text-sm font-medium text-jet">
@@ -44,6 +67,7 @@ function DemoNotice({ children }: { children: React.ReactNode }) {
 
 export function LoginForm() {
   const { phase, run } = useDemoSubmit();
+  const [accountType, setAccountType] = useState<AccountType>("member");
   return (
     <form
       noValidate
@@ -53,9 +77,10 @@ export function LoginForm() {
         run();
       }}
     >
-      <Field label="Email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="you@example.com" required />
+      <AccountTypeSwitch value={accountType} onChange={setAccountType} />
+      <Field label="Email" type="email" name="email" autoComplete="email" inputMode="email" placeholder={accountType === "admin" ? "you@yourvenue.com" : "you@example.com"} required />
       <Field label="Password" type="password" name="password" autoComplete="current-password" required />
-      <SubmitButton phase={phase} label="Log in" />
+      <SubmitButton phase={phase} label={accountType === "admin" ? "Log in as admin" : "Log in"} />
       {phase === "done" && <DemoNotice>Demo screen: sign-in is not connected yet.</DemoNotice>}
       <p className="pt-4 text-center text-sm text-text-muted">
         New here?{" "}
@@ -69,7 +94,10 @@ export function LoginForm() {
 
 export function RegisterForm() {
   const { phase, run } = useDemoSubmit();
+  const [accountType, setAccountType] = useState<AccountType>("member");
   const [passwordError, setPasswordError] = useState<string>();
+  const [inviteError, setInviteError] = useState<string>();
+  const isAdmin = accountType === "admin";
 
   return (
     <form
@@ -77,15 +105,18 @@ export function RegisterForm() {
       className="flex flex-col gap-4"
       onSubmit={(e) => {
         e.preventDefault();
-        const password = String(new FormData(e.currentTarget).get("password") ?? "");
-        if (password.length < MIN_PASSWORD_LENGTH) {
-          setPasswordError(`Password must be at least ${MIN_PASSWORD_LENGTH} characters`);
-          return;
-        }
-        setPasswordError(undefined);
+        const form = new FormData(e.currentTarget);
+        const password = String(form.get("password") ?? "");
+        const invite = String(form.get("inviteCode") ?? "").trim();
+        const nextPasswordError = password.length < MIN_PASSWORD_LENGTH ? `Password must be at least ${MIN_PASSWORD_LENGTH} characters` : undefined;
+        const nextInviteError = isAdmin && !invite ? "Enter the invite code from your organiser" : undefined;
+        setPasswordError(nextPasswordError);
+        setInviteError(nextInviteError);
+        if (nextPasswordError || nextInviteError) return;
         run();
       }}
     >
+      <AccountTypeSwitch value={accountType} onChange={setAccountType} />
       <Field label="Name" name="name" autoComplete="name" placeholder="Your name" required />
       <Field label="Email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="you@example.com" required />
       <Field
@@ -97,7 +128,20 @@ export function RegisterForm() {
         error={passwordError}
         required
       />
-      <SubmitButton phase={phase} label="Create account" />
+      {isAdmin && (
+        <>
+          <Field label="Organisation" name="organisation" autoComplete="organization" placeholder="Venue or promoter name" required />
+          <Field
+            label="Invite code"
+            name="inviteCode"
+            autoComplete="off"
+            hint="Admin accounts need an invite from an existing admin."
+            error={inviteError}
+            required
+          />
+        </>
+      )}
+      <SubmitButton phase={phase} label={isAdmin ? "Request admin account" : "Create account"} />
       {phase === "done" && <DemoNotice>Demo screen: accounts are not created yet.</DemoNotice>}
       <p className="pt-4 text-center text-sm text-text-muted">
         Already have an account?{" "}

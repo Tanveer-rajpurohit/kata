@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthShell } from "../../components/auth/auth-shell";
 import { LoginForm } from "../../components/auth/auth-forms";
 
-export const metadata: Metadata = { title: "Log in · Kata" };
+export const metadata: Metadata = { title: "Log in" };
 
 export default function LoginPage() {
   return (

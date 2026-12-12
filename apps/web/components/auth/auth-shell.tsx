@@ -46,10 +46,10 @@ export function AuthShell({ title, subtitle, heroSrc, heroAlt, children }: AuthS
 
         <div className="relative -mt-6 flex flex-1 flex-col rounded-t-lg bg-ground px-6 pb-8 pt-8 lg:mt-0 lg:items-center lg:justify-center lg:rounded-none lg:px-12">
           <div className="animate-ticket-in w-full max-w-sm">
-            <h1 className="font-display text-[32px] font-bold leading-[1.05] tracking-[-0.02em] lg:text-center lg:text-[40px]">
+            <h1 className="type-title lg:text-center">
               {title}
             </h1>
-            <p className="mt-2 text-text-muted lg:text-center">{subtitle}</p>
+            <p className="mt-2 type-lead lg:text-center">{subtitle}</p>
             <div className="mt-8">{children}</div>
           </div>
         </div>
