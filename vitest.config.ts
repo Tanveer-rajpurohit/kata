@@ -17,6 +17,9 @@ export default defineConfig({
       "@testcontainers/postgresql": apiModule("@testcontainers/postgresql"),
       bcrypt: apiModule("bcrypt"),
       jsonwebtoken: apiModule("jsonwebtoken"),
+      ioredis: apiModule("ioredis"),
+      testcontainers: apiModule("testcontainers"),
+      nodemailer: apiModule("nodemailer"),
     },
   },
   test: {

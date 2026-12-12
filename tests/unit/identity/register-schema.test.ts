@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { registerSchema } from "../../../apps/api/src/modules/identity/identity.schemas.js";
+import { registerSchema } from "../../../apps/api/src/validators/auth.validator.js";
 
 const valid = { name: "Asha", email: "asha@example.com", password: "correct-horse-battery" };
 const fieldErrors = (input: unknown) => {

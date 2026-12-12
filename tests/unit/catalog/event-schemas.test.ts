@@ -4,7 +4,7 @@ import {
   createEventSchema,
   searchQuerySchema,
   updateEventSchema,
-} from "../../../apps/api/src/modules/catalog/catalog.schemas.js";
+} from "../../../apps/api/src/validators/event.validator.js";
 
 const validEvent = {
   eventCode: "ROCK-2030",

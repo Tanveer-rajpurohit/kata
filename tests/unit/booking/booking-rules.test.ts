@@ -3,7 +3,7 @@ import {
   bookTicketsSchema,
   canCancel,
   totalPricePaise,
-} from "../../../apps/api/src/modules/booking/booking.rules.js";
+} from "../../../apps/api/src/services/booking.rules.js";
 
 const NOW = new Date("2030-01-01T10:00:00Z");
 const FUTURE = new Date("2030-01-02T10:00:00Z");

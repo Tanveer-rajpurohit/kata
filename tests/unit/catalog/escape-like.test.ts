@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeLike } from "../../../apps/api/src/modules/catalog/escape-like.js";
+import { escapeLike } from "../../../apps/api/src/lib/escape-like.js";
 
 // User text goes into LIKE as a parameter, but % and _ are still wildcards
 // inside the parameter. "%%%" must not match everything.

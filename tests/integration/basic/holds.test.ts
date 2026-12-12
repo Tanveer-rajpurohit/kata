@@ -1,6 +1,6 @@
 import request from "supertest";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { sweepExpiredHolds } from "../../../apps/api/src/modules/holds/hold-sweeper.js";
+import { sweepExpiredHolds } from "../../../apps/api/src/jobs/hold-sweeper.js";
 import { buildTestApp } from "../../support/build-test-app.js";
 import { createTestPool, truncateAll } from "../../support/db.js";
 import { FakeClock, MINUTE } from "../../support/fake-clock.js";

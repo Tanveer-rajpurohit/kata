@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { errorHandler } from "../../../apps/api/src/platform/errors.js";
+import { errorHandler } from "../../../apps/api/src/middlewares/error.middleware.js";
 
 describe("unexpected error", () => {
   it("should return 500 INTERNAL with no stack trace or SQL in the body", async () => {
