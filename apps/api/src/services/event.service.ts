@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { type Pool, withTransaction } from "@repo/db";
 import { EntityType, EventLogType } from "../config/event-log-types.js";
 import type { Clock } from "../lib/clock.js";
@@ -5,6 +6,8 @@ import { AppError } from "../lib/errors.js";
 import type { Event, EventChanges, EventSearch, NewEvent } from "../models/event.model.js";
 import { appendEvent } from "../repositories/event-log.repository.js";
 import { EventRepository } from "../repositories/event.repository.js";
+import { detectImage, type ImageType } from "../lib/image-type.js";
+import type { ObjectStorage } from "../lib/storage/object-storage.js";
 
 const notFound = () => new AppError(404, "EVENT_NOT_FOUND", "Event not found");
 const startsInPast = () =>
@@ -13,7 +16,28 @@ const startsInPast = () =>
   ]);
 
 export class EventService {
-  constructor(private readonly deps: { pool: Pool; clock: Clock }) {}
+  constructor(private readonly deps: { pool: Pool; clock: Clock; storage?: ObjectStorage }) {}
+
+  /**
+   * Stores the photo, then points the event at it. The event is checked first
+   * so a bad id uploads nothing; a stale object left by a later failure is
+   * harmless (unique key, never referenced).
+   */
+  async setImage(id: string, body: Buffer, declaredType: string): Promise<Event> {
+    const { storage } = this.deps;
+    if (!storage) throw new AppError(503, "STORAGE_UNAVAILABLE", "Photo uploads are not configured");
+    const type: ImageType | undefined = detectImage(body);
+    if (!type || type.mime !== declaredType) {
+      throw new AppError(415, "UNSUPPORTED_IMAGE", "Upload a JPEG, PNG or WebP image");
+    }
+    const events = new EventRepository(this.deps.pool);
+    if (!(await events.findById(id))) throw notFound();
+    const key = `events/${id}/${randomUUID()}.${type.ext}`;
+    await storage.put(key, body, type.mime);
+    const event = await events.setImageUrl(id, storage.publicUrl(key));
+    if (!event) throw notFound();
+    return event;
+  }
 
   async create(input: NewEvent, adminId: string): Promise<Event> {
     if (input.startsAt <= this.deps.clock.now()) throw startsInPast();

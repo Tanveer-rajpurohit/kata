@@ -17,6 +17,7 @@ import { createHealthRouter, type ReadinessChecks } from "./routes/health.routes
 import { requestId } from "./middlewares/request-id.middleware.js";
 import { logger } from "./lib/logger.js";
 import { LogMailer, type Mailer } from "./lib/mailer.js";
+import type { ObjectStorage } from "./lib/storage/object-storage.js";
 import { MemoryRateLimitStore } from "./lib/rate-limit/memory-store.js";
 import { RateLimiter, type RateLimitStore } from "./lib/rate-limit/rate-limiter.js";
 
@@ -31,6 +32,8 @@ export interface AppDeps {
   rateLimits?: { enabled: boolean; store?: RateLimitStore };
   /** Extra /ready probes (server.ts adds Redis). The database probe is always on. */
   readinessChecks?: ReadinessChecks;
+  /** Event photos. Unset: uploads answer 503 STORAGE_UNAVAILABLE, everything else works. */
+  storage?: ObjectStorage;
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -61,7 +64,7 @@ export function createApp(deps: AppDeps): Express {
     createAuthRouter({ service: identity, limiter, requireAuth, appUrl: config.APP_URL, secureCookies: isProduction }),
   );
   app.use(
-    createEventRouter({ service: new EventService({ pool, clock }), requireAuth, requireAdmin: requireRole("ADMIN") }),
+    createEventRouter({ service: new EventService({ pool, clock, storage: deps.storage }), requireAuth, requireAdmin: requireRole("ADMIN") }),
   );
   app.use(createBookingRouter({ service: new BookingService({ pool, clock }), limiter, requireAuth }));
   app.use(

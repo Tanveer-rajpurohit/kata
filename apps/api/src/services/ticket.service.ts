@@ -8,6 +8,8 @@ import { TicketRepository, type TicketRow } from "../repositories/ticket.reposit
 
 export interface Ticket {
   bookingId: string;
+  eventId: string;
+  holderName: string;
   code: string;
   tickets: number;
   checkedInAt: Date | null;
@@ -39,6 +41,8 @@ export class TicketService {
     }
     return {
       bookingId: row.bookingId,
+      eventId: row.eventId,
+      holderName: row.holderName,
       code: signTicketCode(row.bookingId, this.deps.secret),
       tickets: row.tickets,
       checkedInAt: row.checkedInAt,

@@ -2,6 +2,7 @@ import { Redis } from "ioredis";
 import nodemailer from "nodemailer";
 import { createPool } from "@repo/db";
 import { createApp } from "./app.js";
+import { S3Storage } from "./lib/storage/s3-storage.js";
 import { loadConfig } from "./config/index.js";
 import { purgeStaleRows } from "./jobs/maintenance.js";
 import { sweepExpiredHolds } from "./jobs/hold-sweeper.js";
@@ -46,10 +47,24 @@ const mailer = config.SMTP_HOST
   : new LogMailer(config.NODE_ENV !== "production");
 if (!config.SMTP_HOST) logger.warn("SMTP_HOST not set: password reset links are only logged (dev)");
 
+const storage =
+  config.S3_BUCKET && config.S3_ACCESS_KEY_ID && config.S3_SECRET_ACCESS_KEY
+    ? new S3Storage({
+        endpoint: config.S3_ENDPOINT,
+        region: config.S3_REGION,
+        bucket: config.S3_BUCKET,
+        credentials: { accessKeyId: config.S3_ACCESS_KEY_ID, secretAccessKey: config.S3_SECRET_ACCESS_KEY },
+        publicBaseUrl: config.S3_PUBLIC_URL ?? `${config.S3_ENDPOINT.replace(/\/$/, "")}/${config.S3_BUCKET}`,
+        clock: systemClock,
+      })
+    : undefined;
+if (!storage) logger.warn("S3_BUCKET not set: event photo uploads are off");
+
 const server = createApp({
   config,
   pool,
   mailer,
+  storage,
   rateLimits: { enabled: true, store: redis ? new RedisRateLimitStore(redis) : undefined },
   readinessChecks: redis ? { redis: () => redis.ping() } : {},
 }).listen(config.PORT, () => {

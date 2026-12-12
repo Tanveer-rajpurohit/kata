@@ -11,6 +11,12 @@ import {
 } from "../validators/event.validator.js";
 
 export function createEventController(service: EventService) {
+  const setImage: RequestHandler = async (req, res) => {
+    const { id } = parseBody(eventIdSchema, req.params);
+    const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+    res.json({ event: await service.setImage(id, body, (req.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase()) });
+  };
+
   const list: RequestHandler = async (req, res) => {
     const { page, limit } = parseBody(listQuerySchema, req.query);
     res.json({ items: await service.search({ page, limit }), page, limit });
@@ -49,5 +55,5 @@ export function createEventController(service: EventService) {
     res.json({ event: await service.addSeats(id, seats, req.user!.id) });
   };
 
-  return { list, search, get, create, update, remove, addSeats };
+  return { list, search, get, create, update, remove, addSeats, setImage };
 }

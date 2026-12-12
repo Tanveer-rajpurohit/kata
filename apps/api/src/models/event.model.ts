@@ -13,6 +13,8 @@ export interface Event {
   seatsAvailable: number;
   maxTicketsPerUser: number;
   version: number;
+  /** Public URL of the event photo in object storage; null until an admin uploads one. */
+  imageUrl: string | null;
   createdAt: Date;
   updatedAt: Date;
 }

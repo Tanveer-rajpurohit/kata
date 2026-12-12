@@ -1,9 +1,12 @@
-import { type RequestHandler, Router } from "express";
+import express, { type RequestHandler, Router } from "express";
 import { createEventController } from "../controllers/event.controller.js";
 import type { EventService } from "../services/event.service.js";
 
 /** Visitors see this much of the catalogue before signing up (page 1, up to 20 events). */
 export const PUBLIC_EVENTS_LIMIT = 20;
+
+/** Phone photos are 2-4 MB; anything bigger should be resized before upload. */
+const MAX_IMAGE_BYTES = "5mb";
 
 /**
  * The first page of upcoming events is a public teaser. Anything beyond it,
@@ -40,5 +43,7 @@ export function createEventRouter(deps: {
   router.put("/api/events/:id", ...admin, c.update);
   router.delete("/api/events/:id", ...admin, c.remove);
   router.post("/api/events/:id/add-seats", ...admin, c.addSeats);
+  // Raw body only after auth, so anonymous callers can't make us buffer 5 MB.
+  router.put("/api/events/:id/image", ...admin, express.raw({ type: () => true, limit: MAX_IMAGE_BYTES }), c.setImage);
   return router;
 }

@@ -1,7 +1,7 @@
 {
   "name": "event_ticket_booking",
   "database": "PostgreSQL 16",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "conventions": {
     "ids": "uuid, default gen_random_uuid()",
     "timestamps": "timestamptz, stored in UTC",
@@ -188,6 +188,13 @@
           "nullable": false,
           "references": "users(id)",
           "on_delete": "RESTRICT"
+        },
+        {
+          "name": "image_url",
+          "type": "text",
+          "nullable": true,
+          "check": "image_url IS NULL OR length(image_url) <= 2048",
+          "description": "public URL of the event photo in object storage (MinIO dev, S3 prod); bytes never stored in Postgres. Not part of the optimistic lock (migration 013)"
         },
         {
           "name": "version",

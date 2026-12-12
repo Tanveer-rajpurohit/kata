@@ -7,7 +7,7 @@ type Db = Pool | PoolClient;
 
 const EVENT_COLUMNS = `id, event_code AS "eventCode", name, venue, category, starts_at AS "startsAt",
   ticket_price_paise AS "ticketPricePaise", capacity, seats_available AS "seatsAvailable",
-  max_tickets_per_user AS "maxTicketsPerUser", version, created_at AS "createdAt", updated_at AS "updatedAt"`;
+  max_tickets_per_user AS "maxTicketsPerUser", version, image_url AS "imageUrl", created_at AS "createdAt", updated_at AS "updatedAt"`;
 
 // Whitelist: only these keys ever become column names in a dynamic UPDATE.
 const UPDATABLE_COLUMNS: Record<keyof EventChanges, string> = {
@@ -42,6 +42,15 @@ export class EventRepository {
     const { rows } = await this.db.query<Event>(
       `SELECT ${EVENT_COLUMNS} FROM events WHERE id = $1 AND deleted_at IS NULL`,
       [id],
+    );
+    return rows[0];
+  }
+
+  /** The photo is not an edit of the event's terms, so version stays put. */
+  async setImageUrl(id: string, imageUrl: string): Promise<Event | undefined> {
+    const { rows } = await this.db.query<Event>(
+      `UPDATE events SET image_url = $2 WHERE id = $1 AND deleted_at IS NULL RETURNING ${EVENT_COLUMNS}`,
+      [id, imageUrl],
     );
     return rows[0];
   }

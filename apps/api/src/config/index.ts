@@ -17,7 +17,16 @@ const configSchema = z.object({
   // ignored; trusting it without a proxy lets any client pick its own IP.
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
   // The SPA origin: used for password reset links and the refresh CSRF check.
-  APP_URL: z.url().default("http://localhost:5173"),
+  APP_URL: z.url().default("http://localhost:3001"),
+  // Event photos. All of S3_BUCKET, keys and public URL, or none (uploads off).
+  // Dev: MinIO from docker-compose.yml. Prod: AWS S3 (endpoint https://s3.<region>.amazonaws.com).
+  S3_ENDPOINT: z.url().default("http://localhost:9000"),
+  S3_REGION: z.string().default("us-east-1"),
+  S3_BUCKET: z.string().optional(),
+  S3_ACCESS_KEY_ID: z.string().optional(),
+  S3_SECRET_ACCESS_KEY: z.string().optional(),
+  // Where browsers load photos from: the bucket URL or a CDN in front of it.
+  S3_PUBLIC_URL: z.url().optional(),
   // All optional: without SMTP_HOST reset links go to the dev log mailer.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().default(587),

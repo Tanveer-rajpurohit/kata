@@ -285,6 +285,18 @@ A scanned booking cannot be cancelled (409 `BOOKING_CHECKED_IN`). `CHECK (checke
 
 The scanner page uses the browser's `BarcodeDetector` with the camera where available, and falls back to typing the code.
 
+The ticket response also carries `eventId` and `holderName`, so the ticket page renders from one call plus the event.
+
+## 9b. Event photos (object storage)
+
+One photo per event: `PUT /api/events/:id/image` (admin), raw body, `Content-Type` image/jpeg, image/png or image/webp, at most 5 MB.
+
+- The API sniffs the leading bytes and refuses anything that is not what the header claims (415 `UNSUPPORTED_IMAGE`). SVG and GIF are refused; SVG can carry script.
+- The event is checked before upload, so a bad id stores nothing. The object key is `events/<eventId>/<uuid>.<ext>`: never guessable, never overwritten, safe to cache forever.
+- `events.image_url` (migration 013) keeps only the public URL. Setting it does not bump `version`, so an open edit form still saves.
+- Storage is a port (`ObjectStorage`). `S3Storage` signs requests with SigV4 using `node:crypto` (no AWS SDK) and talks path-style, which MinIO needs and S3 accepts. Dev runs MinIO from `docker-compose.yml`; production sets `S3_ENDPOINT` to AWS S3 and `S3_PUBLIC_URL` to the bucket or a CDN. No config means uploads answer 503 `STORAGE_UNAVAILABLE` and the rest of the app works.
+- Why through the API and not a presigned browser upload: one request, the server validates bytes before they are stored, and no CORS setup on the bucket. At 5 MB and admin-only traffic the extra hop costs nothing that matters.
+
 ## 10. Action log (event-driven design)
 
 Every state change writes a row to `event_log` inside the same transaction as the change. This is the transactional outbox pattern: if the change fails, the log entry is rolled back too, so the log always matches the real data.
@@ -321,7 +333,7 @@ Future step (not built): a relay that reads the log and publishes to a message b
 
 Auth: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me`
 
-Events (protected, except the first page of `GET /api/events`, which is public): `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id`, `POST /api/events` (admin), `PUT /api/events/:id` (admin), `DELETE /api/events/:id` (admin), `POST /api/events/:id/add-seats` (admin)
+Events (protected, except the first page of `GET /api/events`, which is public): `GET /api/events`, `GET /api/events/search`, `GET /api/events/:id`, `POST /api/events` (admin), `PUT /api/events/:id` (admin), `DELETE /api/events/:id` (admin), `POST /api/events/:id/add-seats` (admin), `PUT /api/events/:id/image` (admin)
 
 Bookings (protected): `POST /api/events/:id/book`, `GET /api/bookings/me`, `POST /api/bookings/:id/cancel`
 
