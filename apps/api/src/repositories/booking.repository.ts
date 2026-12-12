@@ -1,4 +1,5 @@
 import type { Pool, PoolClient } from "@repo/db";
+import { AppError } from "../lib/errors.js";
 import type { Booking, BookingStatus, BookingWithEvent, NewBooking } from "../models/booking.model.js";
 import { totalPricePaise } from "../services/booking.rules.js";
 
@@ -15,6 +16,18 @@ export class BookingRepository {
   constructor(private readonly db: Db) {}
 
   async insert(booking: NewBooking): Promise<Booking> {
+    try {
+      return await this.insertRow(booking);
+    } catch (err) {
+      const { code, constraint } = (err ?? {}) as { code?: unknown; constraint?: unknown };
+      if (code === "23505" && constraint === "bookings_one_live_hold_uq") {
+        throw new AppError(409, "HOLD_ALREADY_ACTIVE", "You already have seats on hold for this event");
+      }
+      throw err;
+    }
+  }
+
+  private async insertRow(booking: NewBooking): Promise<Booking> {
     const { rows } = await this.db.query<Booking>(
       `INSERT INTO bookings AS b (user_id, event_id, tickets, unit_price_paise, total_price_paise, status, expires_at)
        VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING ${BOOKING_COLUMNS}`,
@@ -51,6 +64,26 @@ export class BookingRepository {
       [id, from, to],
     );
     return rows[0];
+  }
+
+  async expireLapsedHolds(eventId: string, now: Date): Promise<{ id: string; tickets: number }[]> {
+    const { rows } = await this.db.query<{ id: string; tickets: number }>(
+      `UPDATE bookings SET status = 'EXPIRED', expires_at = NULL
+        WHERE event_id = $1 AND status = 'HELD' AND expires_at <= $2
+        RETURNING id, tickets`,
+      [eventId, now],
+    );
+    return rows;
+  }
+
+  /** Uses bookings_held_expires_idx (partial on status = 'HELD'). */
+  async eventsWithLapsedHolds(now: Date, limit: number): Promise<string[]> {
+    const { rows } = await this.db.query<{ eventId: string }>(
+      `SELECT DISTINCT event_id AS "eventId" FROM bookings
+        WHERE status = 'HELD' AND expires_at <= $1 LIMIT $2`,
+      [now, limit],
+    );
+    return rows.map((r) => r.eventId);
   }
 
   async listForUser(userId: string, page: number, limit: number): Promise<BookingWithEvent[]> {

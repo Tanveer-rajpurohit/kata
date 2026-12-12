@@ -1,24 +1,51 @@
 import { Router } from "express";
-import type { Pool } from "@repo/db";
 import { AppError } from "../lib/errors.js";
 
-export function createHealthRouter(pool: Pool): Router {
+/** name -> probe; a probe passes by resolving. */
+export type ReadinessChecks = Record<string, () => Promise<unknown>>;
+
+const CHECK_TIMEOUT_MS = 1_000;
+
+export function createHealthRouter(checks: ReadinessChecks): Router {
   const router = Router();
 
+  // Liveness: the process is up. Never touches dependencies, so a DB outage
+  // does not get healthy containers restarted in a loop.
   router.get("/health", (_req, res) => {
     res.status(200).json({ status: "ok" });
   });
 
-  router.get("/ready", async (_req, res, next) => {
-    try {
-      await pool.query("SELECT 1");
-    } catch {
-      // Driver error text may reveal hosts or credentials; never forward it.
-      next(new AppError(503, "DB_UNAVAILABLE", "Database unavailable"));
+  // Readiness: safe to send traffic. Driver errors may name hosts or
+  // credentials, so only the names of failed checks are returned.
+  router.get("/ready", async (_req, res) => {
+    const results = await Promise.all(
+      Object.entries(checks).map(async ([name, probe]) => ((await passes(probe)) ? undefined : name)),
+    );
+    const failed = results.filter((name): name is string => name !== undefined);
+    if (failed.length === 0) {
+      res.status(200).json({ status: "ready" });
       return;
     }
-    res.status(200).json({ status: "ready" });
+    if (failed.includes("database")) throw new AppError(503, "DB_UNAVAILABLE", "Database unavailable", failed);
+    throw new AppError(503, "NOT_READY", "A dependency is unavailable", failed);
   });
 
   return router;
+}
+
+async function passes(probe: () => Promise<unknown>): Promise<boolean> {
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      probe(),
+      new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error("timeout")), CHECK_TIMEOUT_MS);
+      }),
+    ]);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
 }

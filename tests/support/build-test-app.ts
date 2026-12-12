@@ -1,6 +1,7 @@
 import { createPool, type Pool } from "@repo/db";
 import { createApp } from "../../apps/api/src/app.js";
 import { loadConfig } from "../../apps/api/src/config/index.js";
+import type { ReadinessChecks } from "../../apps/api/src/routes/health.routes.js";
 import { MemoryRateLimitStore } from "../../apps/api/src/lib/rate-limit/memory-store.js";
 import type { FakeClock } from "./fake-clock.js";
 import { CapturingMailer } from "./mailer.js";
@@ -23,6 +24,7 @@ export function buildTestApp(
     rateLimits?: boolean;
     mailer?: CapturingMailer;
     trustProxy?: boolean;
+    readinessChecks?: ReadinessChecks;
   } = {},
 ) {
   const config = loadConfig({
@@ -42,6 +44,7 @@ export function buildTestApp(
       pool,
       clock,
       mailer: options.mailer ?? new CapturingMailer(),
+      readinessChecks: options.readinessChecks,
       rateLimits: {
         enabled: options.rateLimits ?? false,
         store: new MemoryRateLimitStore(clock ?? { now: () => new Date() }),

@@ -10,7 +10,8 @@
     "test": "pnpm -C apps/api exec vitest run --root ../..",
     "test:unit": "pnpm -C apps/api exec vitest run --root ../.. tests/unit",
     "test:integration": "pnpm -C apps/api exec vitest run --root ../.. tests/integration",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "db:migrate": "pnpm -C apps/api db:migrate"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",

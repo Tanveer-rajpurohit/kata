@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler, RequestHandler } from "express";
 import { AppError, RateLimitedError } from "../lib/errors.js";
+import { logger } from "../lib/logger.js";
 
 export const notFoundHandler: RequestHandler = (_req, res) => {
   res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });
@@ -14,7 +15,7 @@ function fromBodyParser(err: unknown): AppError | undefined {
   return undefined;
 }
 
-export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
+export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
   if (res.headersSent) {
     next(err);
     return;
@@ -28,7 +29,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
     res.status(appError.status).json({ error: { code, message, details } });
     return;
   }
-  // Detail stays server-side; the client only ever sees the generic envelope.
-  console.error(err);
+  // Detail stays server-side, tied to the request id; the client only ever
+  // sees the generic envelope.
+  logger.error({ err, reqId: req.requestId }, "unhandled error");
   res.status(500).json({ error: { code: "INTERNAL", message: "Internal server error" } });
 };

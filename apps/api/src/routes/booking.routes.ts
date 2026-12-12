@@ -18,6 +18,15 @@ export function createBookingRouter(deps: {
     limitByUser(deps.limiter, BOOKING_LIMITS.bookPerUser),
     c.book,
   );
+  // Holds share the booking budget: holding is still taking seats.
+  router.post(
+    "/api/events/:id/hold",
+    deps.requireAuth,
+    limitByUser(deps.limiter, BOOKING_LIMITS.bookPerUser),
+    c.hold,
+  );
+  router.post("/api/bookings/:id/confirm", deps.requireAuth, c.confirm);
+  router.post("/api/bookings/:id/release", deps.requireAuth, c.release);
   router.get("/api/bookings/me", deps.requireAuth, c.mine);
   router.post("/api/bookings/:id/cancel", deps.requireAuth, c.cancel);
   return router;

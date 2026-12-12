@@ -11,7 +11,8 @@ import { createAuthRouter } from "./routes/auth.routes.js";
 import { AuthService } from "./services/auth.service.js";
 import { type Clock, systemClock } from "./lib/clock.js";
 import { errorHandler, notFoundHandler } from "./middlewares/error.middleware.js";
-import { createHealthRouter } from "./routes/health.routes.js";
+import { createHealthRouter, type ReadinessChecks } from "./routes/health.routes.js";
+import { requestId } from "./middlewares/request-id.middleware.js";
 import { logger } from "./lib/logger.js";
 import { LogMailer, type Mailer } from "./lib/mailer.js";
 import { MemoryRateLimitStore } from "./lib/rate-limit/memory-store.js";
@@ -26,6 +27,8 @@ export interface AppDeps {
   mailer?: Mailer;
   /** store defaults to in-memory; server.ts passes the Redis store. */
   rateLimits?: { enabled: boolean; store?: RateLimitStore };
+  /** Extra /ready probes (server.ts adds Redis). The database probe is always on. */
+  readinessChecks?: ReadinessChecks;
 }
 
 export function createApp(deps: AppDeps): Express {
@@ -48,9 +51,10 @@ export function createApp(deps: AppDeps): Express {
 
   const app = express();
   app.set("trust proxy", config.TRUST_PROXY_HOPS);
+  app.use(requestId);
   app.use(helmet());
   app.use(express.json({ limit: MAX_BODY }));
-  app.use(createHealthRouter(pool));
+  app.use(createHealthRouter({ database: () => pool.query("SELECT 1"), ...deps.readinessChecks }));
   app.use(
     createAuthRouter({ service: identity, limiter, requireAuth, appUrl: config.APP_URL, secureCookies: isProduction }),
   );
