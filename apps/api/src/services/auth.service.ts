@@ -7,6 +7,7 @@ import { appendEvent } from "../repositories/event-log.repository.js";
 import { logger } from "../lib/logger.js";
 import type { Mailer } from "../lib/mailer.js";
 import type { RateLimiter } from "../lib/rate-limit/rate-limiter.js";
+import { EntityType, EventLogType } from "../config/event-log-types.js";
 import { AUTH_LIMITS } from "../config/rate-limits.js";
 import type { User } from "../models/user.model.js";
 import { UserRepository } from "../repositories/user.repository.js";
@@ -57,8 +58,8 @@ export class AuthService {
     const session = await withTransaction(this.deps.pool, async (client) => {
       const user = await new UserRepository(client).insert({ ...input, passwordHash });
       await appendEvent(client, {
-        type: "USER_REGISTERED",
-        entityType: "user",
+        type: EventLogType.USER_REGISTERED,
+        entityType: EntityType.USER,
         entityId: user.id,
         actorUserId: user.id,
       });
@@ -159,7 +160,7 @@ export class AuthService {
       const user = await new UserRepository(client).replacePassword(userId, passwordHash);
       await resets.voidAllForUser(userId, now);
       await new RefreshTokenRepository(client).revokeAllForUser(userId, now);
-      await appendEvent(client, { type: "PASSWORD_RESET", entityType: "user", entityId: userId, actorUserId: userId });
+      await appendEvent(client, { type: EventLogType.PASSWORD_RESET, entityType: EntityType.USER, entityId: userId, actorUserId: userId });
       return user.email;
     });
 
