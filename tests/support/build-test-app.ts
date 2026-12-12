@@ -4,6 +4,7 @@ import { loadConfig } from "../../apps/api/src/config/index.js";
 import type { ReadinessChecks } from "../../apps/api/src/routes/health.routes.js";
 import { MemoryRateLimitStore } from "../../apps/api/src/lib/rate-limit/memory-store.js";
 import type { FakeClock } from "./fake-clock.js";
+import type { ObjectStorage } from "../../apps/api/src/lib/storage/object-storage.js";
 import { CapturingMailer } from "./mailer.js";
 
 const UNREACHABLE_DATABASE_URL = "postgres://nobody:x@127.0.0.1:1/none";
@@ -25,6 +26,7 @@ export function buildTestApp(
     mailer?: CapturingMailer;
     trustProxy?: boolean;
     readinessChecks?: ReadinessChecks;
+    storage?: ObjectStorage;
   } = {},
 ) {
   const config = loadConfig({
@@ -45,6 +47,7 @@ export function buildTestApp(
       clock,
       mailer: options.mailer ?? new CapturingMailer(),
       readinessChecks: options.readinessChecks,
+      storage: options.storage,
       rateLimits: {
         enabled: options.rateLimits ?? false,
         store: new MemoryRateLimitStore(clock ?? { now: () => new Date() }),

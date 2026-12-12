@@ -47,6 +47,11 @@ describe("tickets and check-in", () => {
       expect(res.body.ticket.code).toMatch(/^KATA1\.[0-9a-f-]{36}\.[A-Za-z0-9_-]+$/);
     });
 
+    it("should name the event and the holder, so the ticket page needs no second lookup", async () => {
+      const res = await ticketOf(await book());
+      expect({ eventId: res.body.ticket.eventId, holderName: res.body.ticket.holderName }).toEqual({ eventId, holderName: "Test User" });
+    });
+
     it("should return 409 TICKET_NOT_AVAILABLE while the seats are only held", async () => {
       expectError(await ticketOf(await book("hold")), 409, "TICKET_NOT_AVAILABLE");
     });
