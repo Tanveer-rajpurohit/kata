@@ -10,10 +10,11 @@ export interface TicketRow {
   tickets: number;
   holderName: string;
   checkedInAt: Date | null;
+  scanCount: number;
 }
 
 const TICKET_COLUMNS = `b.id AS "bookingId", b.event_id AS "eventId", b.status, b.tickets,
-  u.name AS "holderName", b.checked_in_at AS "checkedInAt"`;
+  u.name AS "holderName", b.checked_in_at AS "checkedInAt", b.scan_count AS "scanCount"`;
 
 export class TicketRepository {
   constructor(private readonly db: Db) {}
@@ -34,12 +35,18 @@ export class TicketRepository {
     return rows[0];
   }
 
-  /** Admits once: returns undefined if the ticket is not a live, unused ticket for this event. */
-  async checkIn(bookingId: string, eventId: string, adminId: string, at: Date): Promise<TicketRow | undefined> {
+  /**
+   * Records a scan of a live ticket for this event: bumps scan_count and keeps the
+   * first scan's time and admin. Undefined if the ticket is not live for this event.
+   */
+  async recordScan(bookingId: string, eventId: string, adminId: string, at: Date): Promise<TicketRow | undefined> {
     const { rows } = await this.db.query<TicketRow>(
-      `UPDATE bookings AS b SET checked_in_at = $3, checked_in_by = $4
+      `UPDATE bookings AS b
+          SET scan_count = b.scan_count + 1,
+              checked_in_at = coalesce(b.checked_in_at, $3),
+              checked_in_by = coalesce(b.checked_in_by, $4)
          FROM users u
-        WHERE b.id = $1 AND b.event_id = $2 AND b.status = 'CONFIRMED' AND b.checked_in_at IS NULL
+        WHERE b.id = $1 AND b.event_id = $2 AND b.status = 'CONFIRMED'
           AND u.id = b.user_id
         RETURNING ${TICKET_COLUMNS}`,
       [bookingId, eventId, at, adminId],

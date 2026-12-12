@@ -172,10 +172,10 @@ Each slice: migration + repository + service + route + tests, then UI where mark
 - **Endpoints:** `GET /api/bookings/:id/ticket`, `POST /api/events/:id/check-in` (admin). Design: ARCHITECTURE.md §9a.
 - **Acceptance:**
   - [x] A confirmed booking returns a stable signed code `KATA1.<id>.<mac>`; a hold returns 409 `TICKET_NOT_AVAILABLE`; another user's booking returns 404.
-  - [x] First scan admits (200, holder name, party size, time) and logs `TICKET_CHECKED_IN`.
-  - [x] Every later scan returns 409 `ALREADY_CHECKED_IN` with the first scan time.
+  - [x] First scan admits (200, holder name, party size, time, `isFirstScan: true`) and logs `TICKET_CHECKED_IN`.
+  - [x] Re-entry: later scans still admit (200) with `isFirstScan: false`, the first scan time and `scanCount`; the owner can still view and download the ticket.
   - [x] Forged or tampered code returns 404 `TICKET_NOT_FOUND`; another event's ticket 409 `TICKET_WRONG_EVENT`; cancelled 409 `TICKET_NOT_VALID`; non-admin 403.
-  - [x] 8 simultaneous scans of one ticket admit exactly once.
+  - [x] 8 simultaneous scans: all admitted, exactly one first scan, counts 1 to 8.
   - [x] A checked-in booking cannot be cancelled (409 `BOOKING_CHECKED_IN`).
   - [ ] Web: ticket view with QR and download; admin scanner per event (camera with typed fallback).
 

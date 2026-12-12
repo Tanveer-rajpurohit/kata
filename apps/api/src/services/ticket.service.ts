@@ -4,7 +4,7 @@ import type { Clock } from "../lib/clock.js";
 import { AppError } from "../lib/errors.js";
 import { signTicketCode, verifyTicketCode } from "../lib/ticket-code.js";
 import { appendEvent } from "../repositories/event-log.repository.js";
-import { TicketRepository } from "../repositories/ticket.repository.js";
+import { TicketRepository, type TicketRow } from "../repositories/ticket.repository.js";
 
 export interface Ticket {
   bookingId: string;
@@ -17,7 +17,11 @@ export interface CheckIn {
   bookingId: string;
   tickets: number;
   holderName: string;
+  /** Time of the first scan; unchanged by re-entry scans. */
   checkedInAt: Date;
+  /** False on re-entry: the admin is told, the guest is still let in. */
+  isFirstScan: boolean;
+  scanCount: number;
 }
 
 // One message for "no such ticket" and "forged ticket": a scanner learns nothing by guessing.
@@ -41,43 +45,41 @@ export class TicketService {
     };
   }
 
-  /** Door scan. The conditional UPDATE admits exactly once; anything else is diagnosed after. */
+  /**
+   * Door scan. Every scan of a live ticket admits (re-entry is fine); the single
+   * UPDATE under the row lock makes exactly one of them the first scan.
+   */
   checkIn(eventId: string, code: string, adminId: string): Promise<CheckIn> {
     const bookingId = verifyTicketCode(code, this.deps.secret);
     if (!bookingId) return Promise.reject(ticketNotFound());
 
     return withTransaction(this.deps.pool, async (client) => {
       const tickets = new TicketRepository(client);
-      const admitted = await tickets.checkIn(bookingId, eventId, adminId, this.deps.clock.now());
-      if (admitted) {
+      const scanned = await tickets.recordScan(bookingId, eventId, adminId, this.deps.clock.now());
+      if (scanned) {
         await appendEvent(client, {
           type: EventLogType.TICKET_CHECKED_IN,
           entityType: EntityType.BOOKING,
           entityId: bookingId,
           actorUserId: adminId,
-          payload: { eventId, tickets: admitted.tickets },
+          payload: { eventId, tickets: scanned.tickets, scan: scanned.scanCount },
         });
-        return toCheckIn(admitted);
+        return toCheckIn(scanned);
       }
 
       const row = await tickets.find(bookingId);
       if (!row) throw ticketNotFound();
       if (row.eventId !== eventId) throw new AppError(409, "TICKET_WRONG_EVENT", "This ticket is for a different event");
-      if (row.checkedInAt) {
-        throw new AppError(409, "ALREADY_CHECKED_IN", "This ticket was already scanned", {
-          checkedInAt: row.checkedInAt,
-          holderName: row.holderName,
-          tickets: row.tickets,
-        });
-      }
       throw new AppError(409, "TICKET_NOT_VALID", "This ticket is no longer valid", { status: row.status });
     });
   }
 }
 
-const toCheckIn = (row: { bookingId: string; tickets: number; holderName: string; checkedInAt: Date | null }): CheckIn => ({
+const toCheckIn = (row: TicketRow): CheckIn => ({
   bookingId: row.bookingId,
   tickets: row.tickets,
   holderName: row.holderName,
   checkedInAt: row.checkedInAt!,
+  isFirstScan: row.scanCount === 1,
+  scanCount: row.scanCount,
 });

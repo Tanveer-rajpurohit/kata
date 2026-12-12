@@ -90,7 +90,7 @@ Full column-level schema: [db-design.json](./db-design.json) (v1.2.0).
 
 **events:** id, event_code (unique among non-deleted, case-insensitive), name, venue, category (`concert` | `conference` | `sports` | `theatre`), starts_at, ticket_price_paise (0 to 10,000,000), capacity (1 to 100,000), seats_available (`CHECK 0 <= seats_available <= capacity`), max_tickets_per_user, created_by, version (optimistic lock for admin edits), created_at, updated_at, deleted_at (soft delete)
 
-**bookings:** id, user_id, event_id (FK `ON DELETE RESTRICT`), tickets (1 to 50), unit_price_paise, total_price_paise (bigint), status (`HELD` | `CONFIRMED` | `CANCELLED` | `RELEASED` | `EXPIRED`), expires_at (only for HELD, `CHECK` that it is set iff HELD), checked_in_at + checked_in_by (door check-in, set together, only on CONFIRMED), created_at, updated_at
+**bookings:** id, user_id, event_id (FK `ON DELETE RESTRICT`), tickets (1 to 50), unit_price_paise, total_price_paise (bigint), status (`HELD` | `CONFIRMED` | `CANCELLED` | `RELEASED` | `EXPIRED`), expires_at (only for HELD, `CHECK` that it is set iff HELD), checked_in_at + checked_in_by (first door scan, set together, only on CONFIRMED), scan_count (scans so far; re-entry allowed), created_at, updated_at
 
 **Invariant (asserted in tests):** `capacity - seats_available = sum(tickets) of HELD + CONFIRMED bookings`. Drift means seats were lost or returned twice.
 
@@ -253,7 +253,7 @@ v1 swept "before any booking or seat read". That turned every `GET /events` into
 
 ## 9a. Tickets and door check-in
 
-Each CONFIRMED booking has one QR ticket that admits the whole party (`tickets` people) once.
+Each CONFIRMED booking has one QR ticket for the whole party (`tickets` people). Re-entry is allowed: guests can step out and come back on the same QR. The owner can always view and download it, scanned or not.
 
 **The code.** `KATA1.<bookingId>.<mac>`, where `mac` is the first 128 bits of `HMAC-SHA256(JWT_SECRET, "ticket:v1:" + bookingId)`, base64url. Nothing is stored per ticket: the server can always recompute it, and nobody can forge one for a booking id they guessed. The `ticket:v1:` prefix keeps the MAC apart from JWT signatures that share the secret. `KATA1` versions the format.
 
@@ -261,24 +261,27 @@ Each CONFIRMED booking has one QR ticket that admits the whole party (`tickets` 
 - `POST /api/events/:id/check-in` (admin), body `{ code }`: verify the MAC (constant-time), then one statement:
 
 ```sql
-UPDATE bookings b SET checked_in_at = $now, checked_in_by = $admin
+UPDATE bookings b
+   SET scan_count    = b.scan_count + 1,
+       checked_in_at = coalesce(b.checked_in_at, $now),
+       checked_in_by = coalesce(b.checked_in_by, $admin)
   FROM users u
- WHERE b.id = $bookingId AND b.event_id = $eventId
-   AND b.status = 'CONFIRMED' AND b.checked_in_at IS NULL
+ WHERE b.id = $bookingId AND b.event_id = $eventId AND b.status = 'CONFIRMED'
    AND u.id = b.user_id
-RETURNING b.id, b.tickets, u.name, b.checked_in_at;
+RETURNING b.id, b.tickets, u.name, b.checked_in_at, b.scan_count;
 ```
 
-One row means admitted (200, logs `TICKET_CHECKED_IN` in the same transaction). Zero rows: read the booking once to pick the answer.
+One row means let them in: 200 `{ checkIn: { bookingId, tickets, holderName, checkedInAt, isFirstScan, scanCount } }`, and `TICKET_CHECKED_IN` is logged with the scan number. `checkedInAt` is always the first scan. `isFirstScan: false` tells the admin this ticket was used before (re-entry, or a shared screenshot worth a look). The row lock makes exactly one concurrent scan see `scan_count = 1` (tested with 8 parallel scans).
+
+Zero rows: read the booking once to pick the answer.
 
 | Case | Response |
 |---|---|
 | Bad format or wrong MAC | 404 `TICKET_NOT_FOUND` (same answer for forged and unknown) |
 | Ticket for another event | 409 `TICKET_WRONG_EVENT` |
-| Already scanned | 409 `ALREADY_CHECKED_IN`, details `{ checkedInAt, holderName, tickets }` |
 | Cancelled, released or expired | 409 `TICKET_NOT_VALID` |
 
-The `checked_in_at IS NULL` guard is what makes two doors scanning the same QR at the same instant admit exactly once (tested with 8 parallel scans). A checked-in booking cannot be cancelled (409 `BOOKING_CHECKED_IN`), and `CHECK (checked_in_at IS NULL OR status = 'CONFIRMED')` backs that up in the database.
+A scanned booking cannot be cancelled (409 `BOOKING_CHECKED_IN`). `CHECK (checked_in_at IS NULL OR status = 'CONFIRMED')` and `CHECK ((scan_count = 0) = (checked_in_at IS NULL))` back this up in the database (migrations 011, 012).
 
 The scanner page uses the browser's `BarcodeDetector` with the camera where available, and falls back to typing the code.
 

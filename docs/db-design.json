@@ -331,14 +331,21 @@
           "name": "checked_in_at",
           "type": "timestamptz",
           "nullable": true,
-          "description": "door check-in time (migration 011). Set once by a conditional UPDATE ... WHERE checked_in_at IS NULL; CHECK (checked_in_at IS NULL OR status = 'CONFIRMED')"
+          "description": "first door scan (migration 011). Kept by coalesce() on later scans; CHECK (checked_in_at IS NULL OR status = 'CONFIRMED')"
         },
         {
           "name": "checked_in_by",
           "type": "uuid",
           "nullable": true,
           "references": "users.id ON DELETE RESTRICT",
-          "description": "admin who scanned the ticket; CHECK set together with checked_in_at"
+          "description": "admin who scanned the ticket first; CHECK set together with checked_in_at"
+        },
+        {
+          "name": "scan_count",
+          "type": "integer",
+          "nullable": false,
+          "default": "0",
+          "description": "door scans so far (migration 012). Re-entry admits and increments; CHECK (scan_count = 0) = (checked_in_at IS NULL)"
         },
         {
           "name": "created_at",
