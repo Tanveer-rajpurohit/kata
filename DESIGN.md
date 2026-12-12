@@ -106,8 +106,8 @@ Rules: no italics; one family per line; DM Serif only at 24px and above; labels 
 - **Chip (filter):** 44px, `sm` radius, mist fill; active = jet fill + paper text.
 - **Event card:** category tint block with the date in DM Serif, name in Funnel, venue and seats in moss.
 - **Ticket:** the signature component (section 7).
-- **Inputs:** 48px, mist fill, 1px transparent border (sage on hover). Focus: fill turns paper, 2px jet
-  edge (border + inset-free 1px shadow), no outer outline ring.
+- **Inputs:** 48px, mist fill, 1px transparent border (sage on hover). Focus: fill turns paper, 1px jet
+  border, no outline ring (the global ring lives in `@layer base` so inputs can drop it).
 - **Status tags:** HELD = sun fill + jet text; CONFIRMED = jet fill + paper; CANCELLED/EXPIRED = mist + moss with strike.
 - **Empty, loading, error:** every list has all three. Loading uses skeleton tickets, not spinners.
 

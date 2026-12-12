@@ -18,11 +18,16 @@ function isMobile(req: NextRequest): boolean {
  * (start_url "/") never see it again. Desktop never sees it.
  */
 export function proxy(req: NextRequest) {
-  if (req.cookies.has(WELCOMED_COOKIE) || !isMobile(req)) return NextResponse.next();
+  const isPhone = isMobile(req);
+  // The start screen is a phone screen; desktop visitors to /welcome go to the app.
+  if (req.nextUrl.pathname === "/welcome") {
+    return isPhone ? NextResponse.next() : NextResponse.redirect(new URL("/", req.url));
+  }
+  if (req.cookies.has(WELCOMED_COOKIE) || !isPhone) return NextResponse.next();
 
   const res = NextResponse.redirect(new URL("/welcome", req.url));
   res.cookies.set(WELCOMED_COOKIE, "1", { maxAge: ONE_YEAR_SECONDS, sameSite: "lax", path: "/" });
   return res;
 }
 
-export const config = { matcher: "/" };
+export const config = { matcher: ["/", "/welcome"] };

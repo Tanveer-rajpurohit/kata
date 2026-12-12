@@ -66,9 +66,13 @@ body {
 ::-webkit-scrollbar-thumb { background: var(--color-sage); border-radius: 8px; }
 @media (forced-colors: active) { html { scrollbar-color: auto; } }
 
-:focus-visible {
-  outline: 2px solid var(--color-jet);
-  outline-offset: 2px;
+/* Layered (base) so component rules like .field:focus-visible can replace the ring.
+   Unlayered, it beat every @layer rule and drew a second box around inputs. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-jet);
+    outline-offset: 2px;
+  }
 }
 h1, h2, h3 { text-wrap: balance; }
 p { text-wrap: pretty; }
@@ -176,7 +180,6 @@ p { text-wrap: pretty; }
     outline: none;
     background: var(--color-paper);
     border-color: var(--color-jet);
-    box-shadow: 0 0 0 1px var(--color-jet);
   }
 }
 
