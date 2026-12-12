@@ -26,7 +26,7 @@ export function AuthShell({ title, subtitle, heroSrc, heroAlt, children }: AuthS
           {/* App-style top bar over the photo: back on the left, logo centred. */}
           <div className="absolute inset-x-4 top-[max(16px,env(safe-area-inset-top))] flex items-center justify-between">
             <Link
-              href="/"
+              href="/welcome"
               aria-label="Back to start"
               className="grid size-11 place-items-center rounded-md bg-paper text-jet transition-transform duration-150 active:scale-95"
             >

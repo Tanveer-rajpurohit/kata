@@ -1,8 +1,11 @@
 "use client";
 
-import { useId, useState } from "react";
+import { type ComponentProps, useId, useState } from "react";
 
-interface FieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
+// id and aria-describedby are owned by Field (they wire the label, hint and error), so callers cannot pass them.
+type InputProps = Omit<ComponentProps<"input">, "id" | "aria-describedby" | "aria-invalid">;
+
+export interface FieldProps extends InputProps {
   label: string;
   hint?: string;
   error?: string;
@@ -22,12 +25,12 @@ export function Field({ label, hint, error, type = "text", ...input }: FieldProp
       </label>
       <div className="relative">
         <input
+          {...input}
           id={id}
           type={isPassword && isRevealed ? "text" : type}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className={`field w-full ${isPassword ? "pr-14" : ""} ${error ? "border-danger" : ""}`}
-          {...input}
+          className={`field w-full ${isPassword ? "pr-14" : ""} ${error ? "border-danger" : ""} ${input.className ?? ""}`}
         />
         {isPassword && (
           <button

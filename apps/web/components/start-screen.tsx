@@ -2,12 +2,27 @@ import Image from "next/image";
 import Link from "next/link";
 import { Wordmark } from "./wordmark";
 
+/** What a mini ticket on the start screen shows. Later this comes from an Event (name, startsAt). */
+interface TicketPreview {
+  src: `/images/events/${string}`;
+  name: string;
+  day: string;
+  month: string;
+}
+
+interface FannedTicket extends TicketPreview {
+  /** Tailwind transform classes that place it in the fan. */
+  pose: string;
+  /** Stagger for the fan-in animation. */
+  delay: `[animation-delay:${number}ms]`;
+}
+
 // Three landscape tickets stacked like a fanned hand (DESIGN.md §9a, light start screen).
 const STACK = [
-  { src: "/images/events/red-curtain.jpg", name: "Velvet room", day: "20", month: "Dec", pose: "-translate-y-28 -rotate-[7deg] -translate-x-3", delay: "[animation-delay:60ms]" },
-  { src: "/images/events/blue-cube.png", name: "Blue hour", day: "27", month: "Dec", pose: "rotate-[5deg] translate-x-4", delay: "[animation-delay:140ms]" },
-  { src: "/images/events/golden-dj.png", name: "Golden set", day: "31", month: "Dec", pose: "translate-y-28 -rotate-[2deg]", delay: "[animation-delay:220ms]" },
-] as const;
+  { src: "/images/events/red-curtain.webp", name: "Velvet room", day: "20", month: "Dec", pose: "-translate-y-28 -rotate-[7deg] -translate-x-3", delay: "[animation-delay:60ms]" },
+  { src: "/images/events/blue-cube.webp", name: "Blue hour", day: "27", month: "Dec", pose: "rotate-[5deg] translate-x-4", delay: "[animation-delay:140ms]" },
+  { src: "/images/events/golden-dj.webp", name: "Golden set", day: "31", month: "Dec", pose: "translate-y-28 -rotate-[2deg]", delay: "[animation-delay:220ms]" },
+] as const satisfies readonly FannedTicket[];
 
 /** Mobile first screen: the app opens here, then goes to register or log in. */
 export function StartScreen() {
@@ -49,18 +64,18 @@ export function StartScreen() {
 }
 
 /** Wide and short, like a real admission stub. The shadow sits on a wrapper so it follows the notches. */
-function MiniTicket({ src, name, day, month }: { src: string; name: string; day: string; month: string }) {
+function MiniTicket({ src, name, day, month }: TicketPreview) {
   return (
     <div className="drop-shadow-ticket">
       <div className="ticket flex h-28 w-72 overflow-hidden rounded-md bg-paper">
         <div className="relative w-[70%]">
           <Image src={src} alt="" fill sizes="200px" className="object-cover" />
-          <span className="absolute bottom-2 left-2 rounded-sm bg-jet px-2 py-1 text-[11px] font-semibold text-paper">{name}</span>
+          <span className="absolute bottom-2 left-2 rounded-sm bg-jet px-2 py-1 text-xs font-semibold text-paper">{name}</span>
         </div>
         <div className="flex w-[30%] flex-col items-center justify-center border-l-2 border-dashed border-sage text-center">
           <span className="font-numeral text-[28px] leading-none tabular-nums">{day}</span>
-          <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-text-muted">{month}</span>
-          <span className="mt-2 text-[9px] font-semibold uppercase tracking-[0.12em] text-text-muted">Admit one</span>
+          <span className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">{month}</span>
+          <span className="mt-2 text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">Admit one</span>
         </div>
       </div>
     </div>

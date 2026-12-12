@@ -16,11 +16,9 @@
   --color-clay: #9a3b1e;
 
   --color-cat-concert: #bccab3;
-  --color-cat-comedy: #f8efae;
   --color-cat-sports: #c9d8f0;
   --color-cat-theatre: #e8c9b8;
   --color-cat-conference: #e5e5dc;
-  --color-cat-other: #d9d2e3;
 
   /* semantic */
   --color-ground: var(--color-paper);
@@ -170,7 +168,16 @@ p { text-wrap: pretty; }
     font-weight: 400; font-size: 16px; caret-color: var(--color-jet);
   }
   .field::placeholder { color: var(--color-moss); }
-  .field:focus-visible { border-color: var(--color-jet); }
+  .field { transition: background-color 140ms var(--ease-out-expo), border-color 140ms var(--ease-out-expo); }
+  .field:hover { border-color: var(--color-sage); }
+  /* Focus = the field itself changes (white fill, ink border), no outer ring: the
+     global outline doubled up with the border and looked like two boxes. */
+  .field:focus-visible {
+    outline: none;
+    background: var(--color-paper);
+    border-color: var(--color-jet);
+    box-shadow: 0 0 0 1px var(--color-jet);
+  }
 }
 
 /* Relieve: logo wordmark only (DESIGN.md §10). Demo font, personal use only, so the
@@ -178,7 +185,9 @@ p { text-wrap: pretty; }
 @font-face {
   font-family: "Relieve";
   src: url("/fonts/relieve.ttf") format("truetype");
-  font-display: swap;
+  /* block, not swap: a logo flashing in the fallback serif looks broken. With the
+     preload in layout.tsx the file is usually there before first paint anyway. */
+  font-display: block;
 }
 @theme {
   --font-logo: "Relieve", var(--font-dm-serif), ui-serif, serif;

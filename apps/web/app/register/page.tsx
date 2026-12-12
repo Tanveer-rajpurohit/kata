@@ -9,7 +9,7 @@ export default function RegisterPage() {
     <AuthShell
       title="Create your account"
       subtitle="One account for every booking. It takes a minute."
-      heroSrc="/images/events/red-curtain.jpg"
+      heroSrc="/images/events/red-curtain.webp"
       heroAlt="Guests under red light behind a velvet curtain"
     >
       <RegisterForm />

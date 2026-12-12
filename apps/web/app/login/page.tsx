@@ -9,7 +9,7 @@ export default function LoginPage() {
     <AuthShell
       title="Welcome back"
       subtitle="Log in to see your tickets and holds."
-      heroSrc="/images/events/golden-dj.png"
+      heroSrc="/images/events/golden-dj.webp"
       heroAlt="A crowd raising hands at a golden DJ set"
     >
       <LoginForm />

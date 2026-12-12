@@ -10,7 +10,12 @@ const MIN_PASSWORD_LENGTH = 8;
 
 type Phase = "idle" | "submitting" | "done";
 
-function useDemoSubmit() {
+interface DemoSubmit {
+  phase: Phase;
+  run: () => void;
+}
+
+function useDemoSubmit(): DemoSubmit {
   const [phase, setPhase] = useState<Phase>("idle");
   const run = () => {
     setPhase("submitting");

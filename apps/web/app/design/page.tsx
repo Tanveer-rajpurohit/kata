@@ -18,11 +18,9 @@ const COLOURS = [
 
 const CATEGORIES = [
   ["Concert", "bg-cat-concert"],
-  ["Comedy", "bg-cat-comedy"],
   ["Sports", "bg-cat-sports"],
   ["Theatre", "bg-cat-theatre"],
   ["Conference", "bg-cat-conference"],
-  ["Other", "bg-cat-other"],
 ] as const;
 
 const TYPE = [
@@ -138,7 +136,7 @@ export default function DesignPage() {
             ))}
           </ul>
           <h3 className="mb-4 mt-12 font-display text-xl font-medium">Category tints</h3>
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             {CATEGORIES.map(([name, cls]) => (
               <li key={name} className={`flex h-24 flex-col justify-between rounded-md p-4 ${cls}`}>
                 <span className="text-xs font-semibold uppercase tracking-[0.12em]">{name}</span>
@@ -172,7 +170,7 @@ export default function DesignPage() {
 
               <h3 className="font-display text-xl font-medium">Filter chips</h3>
               <div className="flex flex-wrap gap-2" role="group" aria-label="Category">
-                {["All", "Concert", "Comedy", "Sports", "Theatre"].map((c, i) => (
+                {["All", "Concert", "Conference", "Sports", "Theatre"].map((c, i) => (
                   <button key={c} type="button" aria-pressed={i === 0} className="chip">{c}</button>
                 ))}
               </div>

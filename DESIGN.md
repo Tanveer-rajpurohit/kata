@@ -42,8 +42,8 @@ as the only colour. No green anywhere in UI chrome. Components use **semantic to
 | `sun` | `#F8EFAE` | The one colour: held state, hold timer, `::selection`, wordmark on jet, light start screen | under 5% |
 | `clay` | `#9A3B1E` | Errors, destructive buttons, sold out | rare |
 
-Category tints (tiles only): concert `#BCCAB3`, comedy `#F8EFAE`, sports `#C9D8F0`, theatre `#E8C9B8`,
-conference `#E5E5DC`, other `#D9D2E3`.
+Category tints (tiles only): concert `#BCCAB3`, sports `#C9D8F0`, theatre `#E8C9B8`, conference `#E5E5DC`.
+These are the API's four categories (`EVENT_CATEGORIES`); add a tint only when the API adds a category.
 
 Measured contrast (`contrast.py`):
 
@@ -106,7 +106,8 @@ Rules: no italics; one family per line; DM Serif only at 24px and above; labels 
 - **Chip (filter):** 44px, `sm` radius, mist fill; active = jet fill + paper text.
 - **Event card:** category tint block with the date in DM Serif, name in Funnel, venue and seats in moss.
 - **Ticket:** the signature component (section 7).
-- **Inputs:** 48px, mist fill, 1px transparent border, focus = 2px jet ring offset 2px on paper.
+- **Inputs:** 48px, mist fill, 1px transparent border (sage on hover). Focus: fill turns paper, 2px jet
+  edge (border + inset-free 1px shadow), no outer outline ring.
 - **Status tags:** HELD = sun fill + jet text; CONFIRMED = jet fill + paper; CANCELLED/EXPIRED = mist + moss with strike.
 - **Empty, loading, error:** every list has all three. Loading uses skeleton tickets, not spinners.
 
@@ -136,7 +137,7 @@ desktop 1280
 │  Funnel Display 80                02  Name       14 Dec → │
 │                                   03  Name       20 Dec → │
 │                                                          │
-│ [All] [Concert] [Comedy] [Sports] [Theatre] [Conference] │ chips
+│ [All] [Concert] [Conference] [Sports] [Theatre]          │ chips
 │ ┌─────────┐ ┌─────────┐ ┌─────────┐                      │ 3-col event cards, 24 gap
 │ │tint+date│ │         │ │         │                      │
 │ └─────────┘ └─────────┘ └─────────┘                      │

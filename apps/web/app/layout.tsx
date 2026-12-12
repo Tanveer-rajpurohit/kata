@@ -2,6 +2,7 @@ import "@repo/ui/styles.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Figtree, Funnel_Display } from "next/font/google";
+import { preload } from "react-dom";
 
 // All three are SIL OFL 1.1 (DESIGN.md §4).
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", display: "swap" });
@@ -27,6 +28,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: "#ffffff", viewportFit: "cover" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  // Fetch the logo font in parallel with the CSS (a <link rel="preload"> in <head>),
+  // so the wordmark paints in Relieve instead of flashing the fallback.
+  preload("/fonts/relieve.ttf", { as: "font", type: "font/ttf", crossOrigin: "anonymous" });
   return (
     <html lang="en" className={`${figtree.variable} ${funnel.variable} ${dmSerif.variable}`}>
       <body>{children}</body>
