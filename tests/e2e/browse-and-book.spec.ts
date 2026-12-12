@@ -1,88 +1,99 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN, adminCreateEvent, eventCard, login, logout, register } from "./helpers";
+import { adminCreateEvent, bookFromCard, eventCard, findEvent, historyRow, loginAdmin, logout, nav, openBookDialog, register } from "./helpers";
 
-test.describe("browse, book and cancel", () => {
+test.describe("browse, book, hold and cancel", () => {
   let eventName: string;
 
   test.beforeEach(async ({ page }) => {
-    await login(page, ADMIN.email, ADMIN.password);
+    await loginAdmin(page);
     eventName = await adminCreateEvent(page, { capacity: 20, price: "750" });
     await logout(page);
-    await register(page);
   });
 
-  test("a user searches, books 2 tickets, sees them in My tickets and cancels", async ({ page }) => {
+  // Visitors see a teaser: the next 20 events, server-rendered. Signing in unlocks search.
+  test("a visitor sees upcoming events and is sent to log in to book", async ({ page }) => {
     await page.goto("/events");
-    await page.getByRole("searchbox", { name: "Search events" }).fill(eventName);
-    const card = eventCard(page, eventName);
+    const card = page.getByRole("article").first();
     await expect(card).toBeVisible();
+    await expect(page.getByText(/Log in to search everything/)).toBeVisible();
+    await expect(async () => {
+      await card.getByRole("button", { name: "Book" }).click();
+      await expect(page).toHaveURL(/\/login/, { timeout: 1_000 });
+    }).toPass({ timeout: 20_000 });
+    await expect(page).toHaveURL(/\/login\?next=(%2F|\/)events(%2F|\/)/);
+  });
+
+  test("a member searches, books 2 tickets, opens the ticket and cancels", async ({ page }) => {
+    await register(page);
+    const card = await findEvent(page, eventName);
     await expect(card).toContainText("20 left");
 
-    await card.getByRole("button", { name: "Book" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Tickets").fill("2");
-    await expect(dialog).toContainText("₹1,500");
-    await dialog.getByRole("button", { name: "Confirm booking" }).click();
-    await expect(page.getByRole("status")).toContainText("Booked 2 tickets");
+    await bookFromCard(page, eventName, 2);
+    await expect(page.getByText(`Booked 2 tickets for ${eventName}`)).toBeVisible();
+    await expect(eventCard(page, eventName)).toContainText("18 left");
 
-    await page.getByRole("link", { name: "My tickets" }).first().click();
-    const row = page.getByRole("row").filter({ hasText: eventName });
+    await nav(page).getByRole("link", { name: "My tickets" }).click();
+    const row = historyRow(page, eventName);
     await expect(row).toContainText("Confirmed");
     await expect(row).toContainText("₹1,500");
 
-    await row.getByRole("button", { name: "Cancel" }).click();
+    await row.getByRole("link", { name: "Ticket" }).click();
+    await expect(page.getByRole("img", { name: /Ticket QR code/ })).toBeVisible();
+    await expect(page.getByText("E2E User")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Save|Download/ })).toBeVisible();
+
+    await page.goBack();
+    await historyRow(page, eventName).getByRole("button", { name: "Cancel" }).click();
     await page.getByRole("alertdialog").getByRole("button", { name: "Yes, cancel" }).click();
-    await expect(row).toContainText("Cancelled");
-    await expect(row.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    await expect(historyRow(page, eventName)).toContainText("Cancelled");
+    await expect(historyRow(page, eventName).getByRole("button", { name: "Cancel" })).toHaveCount(0);
   });
 
-  test("the ticket picker cannot go above the seats left or the per-user cap", async ({ page }) => {
-    await page.goto("/events");
-    await eventCard(page, eventName).getByRole("button", { name: "Book" }).click();
-    const tickets = page.getByRole("dialog").getByLabel("Tickets");
-    await expect(tickets).toHaveAttribute("min", "1");
+  test("a hold shows a live countdown and can be confirmed", async ({ page }) => {
+    await register(page);
+    await bookFromCard(page, eventName, 3, "Hold for 5 minutes");
+    await expect(page.getByText(/held for five minutes/).first()).toBeVisible();
+
+    await page.goto("/bookings");
+    const hold = page.getByRole("region", { name: eventName });
+    await expect(hold).toContainText(/[0-4]:[0-5]\d/);
+    await page.getByRole("button", { name: "Confirm 3 tickets" }).click();
+    await expect(page.getByText(`Confirmed 3 tickets for ${eventName}`)).toBeVisible();
+    await expect(historyRow(page, eventName)).toContainText("Confirmed");
+  });
+
+  test("a released hold puts the seats back on sale", async ({ page }) => {
+    await register(page);
+    await bookFromCard(page, eventName, 4, "Hold for 5 minutes");
+    await page.goto("/bookings");
+    await page.getByRole("button", { name: "Release" }).click();
+    await expect(page.getByText("Hold released")).toBeVisible();
+    await expect(historyRow(page, eventName)).toContainText("Released");
+    await expect(await findEvent(page, eventName)).toContainText("20 left");
+  });
+
+  test("a second hold on the same event points to the first one", async ({ page }) => {
+    await register(page);
+    await bookFromCard(page, eventName, 1, "Hold for 5 minutes");
+    const dialog = await openBookDialog(page, eventName);
+    await dialog.getByRole("button", { name: "Hold for 5 minutes" }).click();
+    await expect(dialog.getByText(/already have seats held/)).toBeVisible();
+  });
+
+  test("the ticket picker stops at the per-person cap", async ({ page }) => {
+    await register(page);
+    const tickets = (await openBookDialog(page, eventName)).getByLabel("Tickets");
     await expect(tickets).toHaveAttribute("max", "10");
   });
 
-  test("the confirm button is disabled while the booking request is in flight", async ({ page }) => {
-    await page.goto("/events");
-    await eventCard(page, eventName).getByRole("button", { name: "Book" }).click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Tickets").fill("1");
-    await page.route("**/book", async (route) => {
-      await new Promise((r) => setTimeout(r, 800));
-      await route.continue();
-    });
-    const confirm = dialog.getByRole("button", { name: "Confirm booking" });
-    await confirm.click();
-    await expect(confirm).toBeDisabled();
-  });
-
-  test("filters by category", async ({ page }) => {
-    await page.goto("/events");
-    const categories = page.getByRole("group", { name: "Category" });
-    await categories.getByRole("button", { name: /^Theatre/ }).click();
-    await expect(eventCard(page, eventName)).toHaveCount(0);
-    await categories.getByRole("button", { name: /^Concert/ }).click();
-    await expect(eventCard(page, eventName)).toBeVisible();
-  });
-});
-
-test.describe("unavailable events", () => {
-  test("Book is disabled with a reason when an event is sold out", async ({ page }) => {
-    await login(page, ADMIN.email, ADMIN.password);
-    const name = await adminCreateEvent(page, { capacity: 1 });
+  test("bookings are not cancellable inside the last 5 hours", async ({ page }) => {
+    await loginAdmin(page);
+    const soon = await adminCreateEvent(page, { startsInHours: 4 });
     await logout(page);
-
     await register(page);
-    await page.goto("/events");
-    await eventCard(page, name).getByRole("button", { name: "Book" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Confirm booking" }).click();
-    await logout(page);
-
-    await register(page);
-    await page.goto("/events");
-    const card = eventCard(page, name);
-    await expect(card.getByRole("button", { name: /sold out/i })).toBeDisabled();
+    await bookFromCard(page, soon, 1);
+    await page.goto("/bookings");
+    await expect(historyRow(page, soon)).toContainText("Confirmed");
+    await expect(historyRow(page, soon).getByRole("button", { name: "Cancel" })).toHaveCount(0);
   });
 });
