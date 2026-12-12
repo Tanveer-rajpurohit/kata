@@ -39,11 +39,12 @@ const configSchema = z.object({
 
 export type Config = z.infer<typeof configSchema>;
 
-const productionKeepsLimits = (c: Config) => c.NODE_ENV !== "production" || c.RATE_LIMITS === "on";
 
 export function loadConfig(env: Record<string, string | undefined>): Config {
-  const parsed = configSchema.refine(productionKeepsLimits, {
-    message: "cannot be off in production",
+  // Judge the raw env: NODE_ENV defaults to development, so an unset one must not count as "not production".
+  const isExplicitlyNonProd = env.NODE_ENV === "development" || env.NODE_ENV === "test";
+  const parsed = configSchema.refine((c) => c.RATE_LIMITS === "on" || isExplicitlyNonProd, {
+    message: "can only be off with NODE_ENV=development or test",
     path: ["RATE_LIMITS"],
   }).safeParse(env);
   if (!parsed.success) {
