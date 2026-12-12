@@ -96,7 +96,7 @@ export class BookingRepository {
 
   async listForUser(userId: string, page: number, limit: number): Promise<BookingWithEvent[]> {
     const { rows } = await this.db.query<BookingWithEvent>(
-      `SELECT ${BOOKING_COLUMNS},
+      `SELECT ${BOOKING_COLUMNS}, b.checked_in_at AS "checkedInAt",
               json_build_object('id', e.id, 'name', e.name, 'venue', e.venue, 'startsAt', e.starts_at) AS event
          FROM bookings b JOIN events e ON e.id = b.event_id
         WHERE b.user_id = $1

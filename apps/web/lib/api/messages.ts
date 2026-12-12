@@ -26,6 +26,7 @@ const COPY: Partial<Record<ApiErrorCode, string>> = {
   ALREADY_CANCELLED: "This booking was already cancelled.",
   BOOKING_NOT_CANCELLABLE: "This booking can't be cancelled.",
   BOOKING_CHECKED_IN: "This ticket was already scanned at the door, so it can't be cancelled.",
+  CANCELLATION_CLOSED: "Cancelling closes 5 hours before the event starts.",
   BOOKING_NOT_FOUND: "We couldn't find that booking.",
   TICKET_NOT_AVAILABLE: "Confirm the booking first. Held seats don't have a ticket yet.",
   UNSUPPORTED_IMAGE: "Use a JPEG, PNG or WebP photo.",

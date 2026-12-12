@@ -7,7 +7,7 @@ import { jsonLd } from "../lib/site";
 export const FAQ = [
   ["How does holding seats work?", "Tap Hold and the seats are yours for five minutes. Nobody else can book them while the timer runs. Confirm before it ends, or they go back on sale."],
   ["How many tickets can I buy?", "Up to ten per event, so more people get a fair chance at popular nights."],
-  ["Can I cancel?", "Yes. Cancel any confirmed booking before the event starts from My Bookings, and the seats go back on sale."],
+  ["Can I cancel?", "Yes, up to 5 hours before the event starts, from My tickets. The seats go back on sale. Once your ticket has been scanned at the door it can't be cancelled."],
   ["Do I need an account to look around?", "No. Browse upcoming events freely. You only need an account to hold or book seats."],
 ] as const;
 

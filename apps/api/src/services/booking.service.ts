@@ -34,6 +34,8 @@ const eventNotFound = () => new AppError(404, "EVENT_NOT_FOUND", "Event not foun
 const bookingNotFound = () => new AppError(404, "BOOKING_NOT_FOUND", "Booking not found");
 const holdNotActive = () => new AppError(409, "HOLD_NOT_ACTIVE", "This booking is not an active hold");
 const eventStarted = () => new AppError(409, "EVENT_STARTED", "This event has already started");
+const cancellationClosed = () =>
+  new AppError(409, "CANCELLATION_CLOSED", "Bookings can't be cancelled in the last 5 hours before the event");
 
 export class BookingService {
   constructor(private readonly deps: { pool: Pool; clock: Clock }) {}
@@ -75,10 +77,12 @@ export class BookingService {
       if (current.status !== "CONFIRMED") {
         throw new AppError(409, "BOOKING_NOT_CANCELLABLE", "Only confirmed bookings can be cancelled");
       }
-      if (!canCancel(current, event, this.deps.clock.now())) throw eventStarted();
       if (await bookings.isCheckedIn(bookingId)) {
         throw new AppError(409, "BOOKING_CHECKED_IN", "This ticket was already used at the door");
       }
+      const now = this.deps.clock.now();
+      if (now.getTime() >= event.startsAt.getTime()) throw eventStarted();
+      if (!canCancel(current, event, now)) throw cancellationClosed();
 
       const cancelled = await bookings.transition(bookingId, "CONFIRMED", "CANCELLED");
       if (!cancelled) throw new AppError(409, "ALREADY_CANCELLED", "This booking is already cancelled");

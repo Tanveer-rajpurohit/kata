@@ -14,7 +14,7 @@ import { EventBookingPanel } from "./event-booking-panel";
 const STEPS = [
   ["Hold", "Your seats are kept for five minutes while you decide. Nobody else can take them."],
   ["Confirm", "Book before the timer ends and the tickets are yours."],
-  ["Change your mind", "Cancel any time before the doors open. No questions."],
+  ["Change your mind", "Cancel up to 5 hours before it starts. No questions."],
 ] as const;
 
 /**

@@ -38,9 +38,9 @@ describe("GET /api/bookings/me", () => {
     expect(res.body.items[0].event.startsAt).toEqual(expect.any(String));
   });
 
-  it("should mark canCancel true only for a confirmed booking whose event has not started", async () => {
+  it("should mark canCancel true only for a confirmed booking more than 5 hours before its start", async () => {
     const soon = await insertEvent(pool, user.id, { name: "Soon", startsAt: new Date(clock.now().getTime() + HOUR) });
-    const later = await insertEvent(pool, user.id, { name: "Later", startsAt: new Date(clock.now().getTime() + 5 * HOUR) });
+    const later = await insertEvent(pool, user.id, { name: "Later", startsAt: new Date(clock.now().getTime() + 8 * HOUR) });
     const toCancel = await insertEvent(pool, user.id, { name: "Cancelled" });
     await book(soon.id);
     await book(later.id);

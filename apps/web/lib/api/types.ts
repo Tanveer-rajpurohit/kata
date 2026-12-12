@@ -147,7 +147,9 @@ export interface MyBookingsQuery {
 /** A row of GET /api/bookings/me. */
 export interface MyBooking extends Booking {
   event: Pick<Event, "id" | "name" | "venue" | "startsAt">;
-  /** Server decides: CONFIRMED and the event has not started. */
+  /** First door scan, or null. */
+  checkedInAt: IsoDateTime | null;
+  /** Server decides: CONFIRMED, not scanned, and more than 5 hours before the start. */
   canCancel: boolean;
 }
 
@@ -217,6 +219,7 @@ export type ApiErrorCode =
   | "TICKET_WRONG_EVENT"
   | "TICKET_NOT_VALID"
   | "BOOKING_CHECKED_IN"
+  | "CANCELLATION_CLOSED"
   | "INVALID_RESET_TOKEN"
   | "INVALID_CREDENTIALS"
   | "UNAUTHENTICATED"

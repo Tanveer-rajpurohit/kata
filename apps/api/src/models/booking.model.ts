@@ -23,5 +23,7 @@ export interface NewBooking {
 
 /** A row of "my bookings": the booking plus what the user needs to recognise it. */
 export interface BookingWithEvent extends Booking {
+  /** First door scan; a scanned booking can't be cancelled. */
+  checkedInAt: Date | null;
   event: { id: string; name: string; venue: string; startsAt: Date };
 }

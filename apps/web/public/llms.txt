@@ -6,7 +6,7 @@
 - Browse upcoming events without an account: / (first 20 events are public)
 - Open an event to see date, venue, price and seats left: /events/{id}
 - Book up to 10 tickets per event, or hold seats for 5 minutes first
-- Cancel a confirmed booking any time before the event starts, from My Bookings
+- Cancel a confirmed booking up to 5 hours before the event starts, from My tickets (not after it has been scanned at the door)
 
 ## Good to know
 - A hold keeps seats for exactly five minutes. Nobody else can book them in that time. If it is not confirmed, the seats go back on sale.

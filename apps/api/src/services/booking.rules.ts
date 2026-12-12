@@ -9,7 +9,18 @@ export function totalPricePaise(unitPricePaise: number, tickets: number): number
   return unitPricePaise * tickets;
 }
 
-/** Only a confirmed booking, strictly before the event starts. */
-export function canCancel(booking: { status: BookingStatus }, event: { startsAt: Date }, now: Date): boolean {
-  return booking.status === "CONFIRMED" && now.getTime() < event.startsAt.getTime();
+/** Venues need a firm headcount: cancelling closes this long before the start. */
+export const CANCELLATION_CUTOFF_MS = 5 * 60 * 60 * 1000;
+
+/** Confirmed, not scanned at the door, and more than 5 hours before the start. */
+export function canCancel(
+  booking: { status: BookingStatus; checkedInAt?: Date | null },
+  event: { startsAt: Date },
+  now: Date,
+): boolean {
+  return (
+    booking.status === "CONFIRMED" &&
+    !booking.checkedInAt &&
+    now.getTime() < event.startsAt.getTime() - CANCELLATION_CUTOFF_MS
+  );
 }

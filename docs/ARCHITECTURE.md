@@ -120,7 +120,7 @@ Price is stored on the booking at booking time, so later price changes do not af
 3. A failed booking never changes seats available.
 4. An event that has already started cannot be booked.
 5. Each booking stores user, event, tickets, total price (price at booking time x tickets), booking time and status.
-6. Only the user who made a booking can cancel it, only before the event starts, and only once. Cancelling returns its tickets to seats available.
+6. Only the user who made a booking can cancel it, only more than 5 hours before the event starts (409 `CANCELLATION_CLOSED` inside that window, `EVENT_STARTED` after the start), never after the ticket was scanned (409 `BOOKING_CHECKED_IN`), and only once. Cancelling returns its tickets to seats available.
 7. Registration always creates a USER. A user can never make themselves ADMIN through the API. Admins are created by a seed script.
 8. Every invalid request gets a clear error in one envelope, `{ "error": { "code", "message", "details?" } }`, with the right status (400, 401, 403, 404, 409, 422, 429).
 9. Someone else's booking returns 404, not 403, so booking ids cannot be probed.
