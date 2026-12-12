@@ -20,3 +20,6 @@ export const myBookingsQuerySchema = z.strictObject({
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
 });
+
+// Shape only; authenticity is the MAC check in lib/ticket-code.ts.
+export const checkInSchema = z.strictObject({ code: z.string().trim().min(1).max(200) });

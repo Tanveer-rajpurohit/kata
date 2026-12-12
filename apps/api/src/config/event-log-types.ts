@@ -1,5 +1,5 @@
 // Every audit-log type in one place. Must match the CHECK constraints in
-// packages/db/migrations (009 is the latest); event-log-types.test.ts fails if
+// packages/db/migrations (011 is the latest); event-log-types.test.ts fails if
 // they drift. A const object rather than a TS `enum`: plain JS at runtime, and
 // the type is the union of its values.
 export const EventLogType = {
@@ -15,6 +15,7 @@ export const EventLogType = {
   BOOKING_CANCELLED: "BOOKING_CANCELLED",
   HOLD_RELEASED: "HOLD_RELEASED",
   HOLD_EXPIRED: "HOLD_EXPIRED",
+  TICKET_CHECKED_IN: "TICKET_CHECKED_IN",
 } as const;
 export type EventLogType = (typeof EventLogType)[keyof typeof EventLogType];
 

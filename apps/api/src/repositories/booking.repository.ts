@@ -56,6 +56,14 @@ export class BookingRepository {
     return rows[0];
   }
 
+  async isCheckedIn(id: string): Promise<boolean> {
+    const { rows } = await this.db.query<{ checked: boolean }>(
+      `SELECT checked_in_at IS NOT NULL AS checked FROM bookings WHERE id = $1`,
+      [id],
+    );
+    return rows[0]?.checked ?? false;
+  }
+
   /** Conditional transition: returns undefined if the status was not `from` any more. */
   async transition(id: string, from: BookingStatus, to: BookingStatus): Promise<Booking | undefined> {
     const { rows } = await this.db.query<Booking>(

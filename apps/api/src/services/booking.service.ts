@@ -76,6 +76,9 @@ export class BookingService {
         throw new AppError(409, "BOOKING_NOT_CANCELLABLE", "Only confirmed bookings can be cancelled");
       }
       if (!canCancel(current, event, this.deps.clock.now())) throw eventStarted();
+      if (await bookings.isCheckedIn(bookingId)) {
+        throw new AppError(409, "BOOKING_CHECKED_IN", "This ticket was already used at the door");
+      }
 
       const cancelled = await bookings.transition(bookingId, "CONFIRMED", "CANCELLED");
       if (!cancelled) throw new AppError(409, "ALREADY_CANCELLED", "This booking is already cancelled");
