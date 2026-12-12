@@ -3,6 +3,8 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Figtree, Funnel_Display } from "next/font/google";
 import { preload } from "react-dom";
+import { SmoothScroll } from "../components/smooth-scroll";
+import { jsonLd, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "../lib/site";
 
 // All three are SIL OFL 1.1 (DESIGN.md §4).
 const figtree = Figtree({ subsets: ["latin"], variable: "--font-figtree", display: "swap" });
@@ -20,8 +22,14 @@ const dmSerif = DM_Serif_Display({
 });
 
 export const metadata: Metadata = {
-  title: "Kata · Event tickets",
-  description: "Find an event, hold seats for five minutes, confirm your tickets.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: "Kata · Concert, theatre and sports tickets", template: "%s · Kata" },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", siteName: SITE_NAME, locale: "en_IN", url: "/" },
+  twitter: { card: "summary_large_image" },
+  formatDetection: { telephone: false },
 };
 
 // viewport-fit=cover lets the start screen paint under the notch; safe-area insets pad the content.
@@ -33,7 +41,20 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   preload("/fonts/relieve.ttf", { as: "font", type: "font/ttf", crossOrigin: "anonymous" });
   return (
     <html lang="en" className={`${figtree.variable} ${funnel.variable} ${dmSerif.variable}`}>
-      <body>{children}</body>
+      <body>
+        <SmoothScroll>{children}</SmoothScroll>
+        {/* Who we are, for search and answer engines. */}
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={jsonLd({
+            "@context": "https://schema.org",
+            "@type": "WebSite",
+            name: SITE_NAME,
+            url: SITE_URL,
+            description: SITE_DESCRIPTION,
+          })}
+        />
+      </body>
     </html>
   );
 }
