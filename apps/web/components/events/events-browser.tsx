@@ -1,30 +1,45 @@
 "use client";
 
-import { useDeferredValue, useEffect, useRef, useState } from "react";
-import { EVENT_CATEGORIES, type Event, type EventCategory } from "../../lib/api/types";
-import { CATEGORY_LABEL } from "../../lib/mock-data";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useEventSearch, useSession } from "../../lib/api/hooks";
+import { errorMessage } from "../../lib/api/messages";
+import { EVENT_CATEGORIES, type Event, type EventCategory, type Page } from "../../lib/api/types";
+import { CATEGORY_LABEL } from "../../lib/categories";
+import { useDebounced } from "../../lib/use-debounced";
 import { useNow } from "../../lib/use-now";
+import { ErrorState } from "../require-session";
 import { EventGrid } from "./event-grid";
 
 const DAY_MS = 86_400_000;
+const HOUR_MS = 3_600_000;
+const SEARCH_DEBOUNCE_MS = 300;
 const WHEN = { any: "Any date", week: "Next 7 days", month: "Next 30 days" } as const;
 const SORT = { soonest: "Soonest first", priceLow: "Price, low to high", priceHigh: "Price, high to low" } as const;
 type When = keyof typeof WHEN;
 type Sort = keyof typeof SORT;
 const WHEN_DAYS: Record<Exclude<When, "any">, number> = { week: 7, month: 30 };
 
+const sorters: Record<Sort, (a: Event, b: Event) => number> = {
+  soonest: (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
+  priceLow: (a, b) => a.ticketPricePaise - b.ticketPricePaise,
+  priceHigh: (a, b) => b.ticketPricePaise - a.ticketPricePaise,
+};
+
 /**
- * Full catalogue with search, category, date window and sort. With the API this
- * becomes GET /api/events/search (q, category, from, to); sort stays client-side.
+ * Catalogue with search, category, date window and sort.
+ * Signed in: filters go to GET /api/events/search, page by page.
+ * Visitors: the API only shows them the first page, so filters run over it here.
  */
-export function EventsBrowser({ events }: { events: Event[] }) {
+export function EventsBrowser({ initialPage }: { initialPage: Page<Event> }) {
+  const { user, status } = useSession();
   const now = useNow();
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<EventCategory | null>(null);
   const [when, setWhen] = useState<When>("any");
   const [sort, setSort] = useState<Sort>("soonest");
-  const q = useDeferredValue(query.trim().toLowerCase());
+  const q = useDebounced(query.trim(), SEARCH_DEBOUNCE_MS);
 
   // "/" focuses search, like most catalogue sites; ignored while typing in a field.
   useEffect(() => {
@@ -38,22 +53,25 @@ export function EventsBrowser({ events }: { events: Event[] }) {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const matchesText = (e: Event) => !q || `${e.name} ${e.venue}`.toLowerCase().includes(q);
-  const matchesWhen = (e: Event) =>
-    when === "any" || now === null || Date.parse(e.startsAt) - now <= WHEN_DAYS[when] * DAY_MS;
-  const base = events.filter((e) => matchesText(e) && matchesWhen(e));
-  const countFor = (c: EventCategory | null) => base.filter((e) => !c || e.category === c).length;
+  // Rounded to the hour so the search key (and the request) stays put while the page is open.
+  const hour = now === null ? null : Math.floor(now / HOUR_MS) * HOUR_MS;
+  const serverQuery = useMemo(() => {
+    if (!user || hour === null) return null;
+    const window = when === "any" ? {} : { from: new Date(hour).toISOString(), to: new Date(hour + WHEN_DAYS[when] * DAY_MS).toISOString() };
+    return { ...(q ? { q } : {}), ...(category ? { category } : {}), ...window };
+  }, [user, hour, q, category, when]);
+  const search = useEventSearch(serverQuery);
 
-  const visible = base
-    .filter((e) => !category || e.category === category)
-    .sort((a, b) =>
-      sort === "priceLow"
-        ? a.ticketPricePaise - b.ticketPricePaise
-        : sort === "priceHigh"
-          ? b.ticketPricePaise - a.ticketPricePaise
-          : Date.parse(a.startsAt) - Date.parse(b.startsAt),
-    );
-  const isFiltered = q !== "" || category !== null || when !== "any";
+  const visitorMatches = (e: Event) =>
+    (!q || `${e.name} ${e.venue}`.toLowerCase().includes(q.toLowerCase())) &&
+    (when === "any" || now === null || Date.parse(e.startsAt) - now <= WHEN_DAYS[when] * DAY_MS);
+  const visitorBase = initialPage.items.filter(visitorMatches);
+
+  const isVisitor = status !== "authenticated";
+  const source = isVisitor ? visitorBase.filter((e) => !category || e.category === category) : (search.data ?? []);
+  const visible = [...source].sort(sorters[sort]);
+  const isLoading = !isVisitor && search.isLoading;
+  const isFiltered = query.trim() !== "" || category !== null || when !== "any";
   const clear = () => {
     setQuery("");
     setCategory(null);
@@ -72,6 +90,7 @@ export function EventsBrowser({ events }: { events: Event[] }) {
             type="search"
             enterKeyHint="search"
             autoComplete="off"
+            maxLength={100}
             placeholder="Search artists, shows or venues"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -97,7 +116,7 @@ export function EventsBrowser({ events }: { events: Event[] }) {
                 className="chip inline-flex shrink-0 items-center gap-2 whitespace-nowrap"
               >
                 {c ? CATEGORY_LABEL[c] : "All"}
-                <span className="tabular-nums opacity-70">{countFor(c)}</span>
+                {isVisitor && <span className="tabular-nums opacity-70">{visitorBase.filter((e) => !c || e.category === c).length}</span>}
               </button>
             ))}
           </div>
@@ -120,26 +139,60 @@ export function EventsBrowser({ events }: { events: Event[] }) {
 
       <div className="flex items-baseline justify-between gap-4" aria-live="polite">
         <p className="type-meta">
-          {visible.length} {visible.length === 1 ? "event" : "events"}
-          {q && <> for <span className="font-semibold text-text">&ldquo;{query.trim()}&rdquo;</span></>}
+          {isLoading ? "Searching" : `${visible.length}${!isVisitor && search.hasMore ? "+" : ""} ${visible.length === 1 ? "event" : "events"}`}
+          {q && !isLoading && <> for <span className="font-semibold text-text">&ldquo;{q}&rdquo;</span></>}
         </p>
         {isFiltered && (
           <button type="button" onClick={clear} className="text-sm font-semibold underline underline-offset-4">Clear filters</button>
         )}
       </div>
 
-      {visible.length > 0 ? (
-        <EventGrid events={visible} />
+      {!isVisitor && search.error && !search.data ? (
+        <ErrorState title="Couldn't load events" body={errorMessage(search.error)} onRetry={search.refetch} />
+      ) : isLoading ? (
+        <GridSkeleton />
+      ) : visible.length > 0 ? (
+        <>
+          <EventGrid events={visible} />
+          {!isVisitor && search.hasMore && (
+            <div className="flex justify-center">
+              <button type="button" onClick={search.fetchMore} disabled={search.isFetchingMore} aria-busy={search.isFetchingMore} className="btn btn-secondary min-w-60">
+                {search.isFetchingMore ? "Loading" : "Show more"}
+              </button>
+            </div>
+          )}
+        </>
       ) : (
         <div className="flex flex-col items-start gap-4 rounded-md bg-surface p-8">
-          <p className="type-heading">{events.length === 0 ? "No upcoming events" : "Nothing matches that yet."}</p>
+          <p className="type-heading">{isFiltered ? "Nothing matches that yet." : "No upcoming events"}</p>
           <p className="type-meta">
-            {events.length === 0 ? "New nights are added every week. Check back soon." : "Try a different word, another category, or a wider date range."}
+            {isFiltered ? "Try a different word, another category, or a wider date range." : "New nights are added every week. Check back soon."}
           </p>
-          {events.length > 0 && <button type="button" onClick={clear} className="btn btn-secondary">Show everything</button>}
+          {isFiltered && <button type="button" onClick={clear} className="btn btn-secondary">Show everything</button>}
+        </div>
+      )}
+
+      {status === "anonymous" && initialPage.items.length >= initialPage.limit && (
+        <div className="flex flex-col items-start gap-4 border-t border-line pt-10 sm:flex-row sm:items-center sm:justify-between">
+          <p className="type-meta">You&apos;re seeing the next {initialPage.items.length} events. Log in to search everything.</p>
+          <Link href="/login?next=/events" className="btn btn-primary">Log in to see more</Link>
         </div>
       )}
     </div>
+  );
+}
+
+export function GridSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <ul aria-busy className="grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+      {Array.from({ length: count }, (_, i) => (
+        <li key={i} className="flex flex-col gap-4">
+          <div className="aspect-[4/5] animate-pulse rounded-md bg-surface" />
+          <div className="h-4 w-1/3 animate-pulse rounded-sm bg-surface" />
+          <div className="h-6 w-2/3 animate-pulse rounded-sm bg-surface" />
+        </li>
+      ))}
+    </ul>
   );
 }
 

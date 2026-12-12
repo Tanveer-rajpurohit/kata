@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useCancelBooking, useConfirmHold, useMyBookings, useReleaseHold } from "../../lib/api/hooks";
+import { errorMessage } from "../../lib/api/messages";
 import type { BookingStatus, MyBooking } from "../../lib/api/types";
 import { formatPaise, formatTime, formatWeekdayDate } from "../../lib/format";
 import { useToast } from "../toast";
 import { Dialog } from "../ui/dialog";
+import { ErrorState } from "../require-session";
 import { HeldTicket } from "./held-ticket";
-
-const HOLD_MS = 5 * 60_000;
 
 const STATUS: Record<BookingStatus, { label: string; className: string }> = {
   HELD: { label: "Held", className: "bg-highlight text-jet" },
@@ -18,18 +19,28 @@ const STATUS: Record<BookingStatus, { label: string; className: string }> = {
   EXPIRED: { label: "Expired", className: "bg-surface text-text-muted line-through" },
 };
 
-export function BookingsView({ initial }: { initial: MyBooking[] }) {
+export function BookingsView() {
   const notify = useToast();
-  const [bookings, setBookings] = useState(initial);
-  // Demo: the hold starts when the page is first opened. With the API this is booking.expiresAt.
-  const [holdExpiresAt] = useState(() => Date.now() + HOLD_MS);
+  const list = useMyBookings(true);
+  const confirm = useConfirmHold();
+  const release = useReleaseHold();
+  const cancel = useCancelBooking();
   const [cancelling, setCancelling] = useState<MyBooking | null>(null);
+  const [cancelError, setCancelError] = useState<string>();
 
-  const setStatus = (id: string, status: BookingStatus) =>
-    setBookings((list) => list.map((b) => (b.id === id ? { ...b, status, canCancel: status === "CONFIRMED" } : b)));
+  if (list.isLoading) return <BookingsSkeleton />;
+  if (list.error && !list.data) {
+    return <ErrorState title="Couldn't load your tickets" body={errorMessage(list.error)} onRetry={list.refetch} />;
+  }
 
+  const bookings = list.data ?? [];
   const held = bookings.filter((b) => b.status === "HELD");
   const rows = bookings.filter((b) => b.status !== "HELD");
+
+  const closeCancel = () => {
+    setCancelling(null);
+    setCancelError(undefined);
+  };
 
   return (
     <div className="flex flex-col gap-16">
@@ -37,14 +48,16 @@ export function BookingsView({ initial }: { initial: MyBooking[] }) {
         <HeldTicket
           key={b.id}
           booking={b}
-          expiresAtMs={holdExpiresAt}
-          onConfirm={() => {
-            setStatus(b.id, "CONFIRMED");
-            notify(`Confirmed ${b.tickets} tickets for ${b.event.name}`);
+          expiresAtMs={b.expiresAt ? Date.parse(b.expiresAt) : null}
+          isBusy={confirm.isPending || release.isPending}
+          onExpire={list.refetch}
+          onConfirm={async () => {
+            const res = await confirm.mutate(b.id);
+            notify(res.ok ? `Confirmed ${b.tickets} ${b.tickets === 1 ? "ticket" : "tickets"} for ${b.event.name}` : errorMessage(res.error));
           }}
-          onRelease={() => {
-            setStatus(b.id, "RELEASED");
-            notify("Hold released. The seats are back on sale.");
+          onRelease={async () => {
+            const res = await release.mutate(b.id);
+            notify(res.ok ? "Hold released. The seats are back on sale." : errorMessage(res.error));
           }}
         />
       ))}
@@ -57,7 +70,7 @@ export function BookingsView({ initial }: { initial: MyBooking[] }) {
           <div className="flex flex-col items-start gap-4 rounded-md bg-surface p-8">
             <p className="type-heading">No tickets yet.</p>
             <p className="type-meta">When you book, your tickets show up here.</p>
-            <Link href="/" className="btn btn-primary">Find something to do</Link>
+            <Link href="/events" className="btn btn-primary">Find something to do</Link>
           </div>
         ) : (
           // ARIA table on a grid: one markup that stacks as cards on phones and lines up as columns on desktop.
@@ -102,32 +115,52 @@ export function BookingsView({ initial }: { initial: MyBooking[] }) {
             ))}
           </div>
         )}
+        {list.hasMore && (
+          <button type="button" onClick={list.fetchMore} disabled={list.isFetchingMore} className="btn btn-secondary self-center">
+            {list.isFetchingMore ? "Loading" : "Show older bookings"}
+          </button>
+        )}
       </section>
 
       {cancelling && (
         <Dialog
           open
           role="alertdialog"
-          onClose={() => setCancelling(null)}
+          onClose={closeCancel}
           title="Cancel this booking?"
           description={`${cancelling.tickets} tickets for ${cancelling.event.name}. The seats go back on sale and this cannot be undone.`}
         >
+          {cancelError && <p role="alert" className="text-sm font-medium text-danger">{cancelError}</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            <button type="button" onClick={() => setCancelling(null)} className="btn btn-secondary">Keep it</button>
+            <button type="button" onClick={closeCancel} className="btn btn-secondary">Keep it</button>
             <button
               type="button"
-              onClick={() => {
-                setStatus(cancelling.id, "CANCELLED");
+              disabled={cancel.isPending}
+              aria-busy={cancel.isPending}
+              onClick={async () => {
+                const res = await cancel.mutate(cancelling.id);
+                if (!res.ok) return setCancelError(errorMessage(res.error));
                 notify("Booking cancelled. The seats are back on sale.");
-                setCancelling(null);
+                closeCancel();
               }}
               className="btn btn-danger"
             >
-              Yes, cancel
+              {cancel.isPending ? "Cancelling" : "Yes, cancel"}
             </button>
           </div>
         </Dialog>
       )}
+    </div>
+  );
+}
+
+function BookingsSkeleton() {
+  return (
+    <div aria-busy className="flex flex-col gap-4">
+      <span role="status" className="sr-only">Loading your tickets</span>
+      {Array.from({ length: 4 }, (_, i) => (
+        <div key={i} className="h-20 animate-pulse rounded-md bg-surface" />
+      ))}
     </div>
   );
 }

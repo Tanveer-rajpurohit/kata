@@ -2,25 +2,91 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { useAddSeats, useAdminEvents, useDeleteEvent } from "../../lib/api/hooks";
+import { errorMessage } from "../../lib/api/messages";
+import { LIMITS, parseAddSeats } from "../../lib/api/schemas";
 import type { Event } from "../../lib/api/types";
 import { formatPaise, formatTime, formatWeekdayDate } from "../../lib/format";
-import { CATEGORY_LABEL } from "../../lib/mock-data";
+import { CATEGORY_LABEL } from "../../lib/categories";
 import { useToast } from "../toast";
+import { ErrorState } from "../require-session";
 import { Dialog } from "../ui/dialog";
 
-const MAX_SEATS_ADDED = 10_000;
+const NEARLY_FULL = 10;
 
 type Action = { kind: "seats" | "delete"; event: Event } | null;
 
-export function AdminEventsTable({ initial }: { initial: Event[] }) {
+/** Upcoming events with headline numbers. Figures cover the events loaded so far. */
+export function AdminEventsDashboard() {
+  const list = useAdminEvents();
+  const events = list.data ?? [];
+  const sold = events.reduce((n, e) => n + e.capacity - e.seatsAvailable, 0);
+  const revenue = events.reduce((n, e) => n + (e.capacity - e.seatsAvailable) * e.ticketPricePaise, 0);
+  const stats = [
+    ["Upcoming events", `${events.length}${list.hasMore ? "+" : ""}`],
+    ["Tickets sold", sold.toLocaleString("en-IN")],
+    ["Ticket sales", formatPaise(revenue)],
+    ["Nearly sold out", String(events.filter((e) => e.seatsAvailable <= NEARLY_FULL).length)],
+  ] as const;
+
+  return (
+    <main className="mx-auto flex max-w-[1280px] flex-col gap-12 px-6 py-12 lg:px-12">
+      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <div>
+          <h1 className="type-title">Events</h1>
+          <p className="mt-2 type-meta">Create events, add seats, and scan tickets at the door.</p>
+        </div>
+        <Link href="/admin/events/new" className="btn btn-primary self-start md:self-auto">New event</Link>
+      </div>
+
+      <dl aria-busy={list.isLoading} className="grid grid-cols-2 gap-px overflow-hidden rounded-md border border-line bg-line lg:grid-cols-4">
+        {stats.map(([label, value]) => (
+          <div key={label} className="bg-ground p-6">
+            <dt className="type-eyebrow">{label}</dt>
+            <dd className="mt-2 font-numeral text-4xl tabular-nums">
+              {list.isLoading ? <span className="inline-block h-10 w-20 animate-pulse rounded-sm bg-surface align-middle" /> : value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      {list.error && !list.data ? (
+        <ErrorState title="Couldn't load events" body={errorMessage(list.error)} onRetry={list.refetch} />
+      ) : list.isLoading ? (
+        <div aria-busy className="flex flex-col gap-2">
+          {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-16 animate-pulse rounded-sm bg-surface" />)}
+        </div>
+      ) : events.length === 0 ? (
+        <div className="flex flex-col items-start gap-4 rounded-md bg-surface p-8">
+          <p className="type-heading">No upcoming events</p>
+          <p className="type-meta">Create the first one. It goes on sale as soon as you save it.</p>
+          <Link href="/admin/events/new" className="btn btn-primary">New event</Link>
+        </div>
+      ) : (
+        <>
+          <AdminEventsTable events={events} />
+          {list.hasMore && (
+            <button type="button" onClick={list.fetchMore} disabled={list.isFetchingMore} className="btn btn-secondary self-center">
+              {list.isFetchingMore ? "Loading" : "Show more events"}
+            </button>
+          )}
+        </>
+      )}
+    </main>
+  );
+}
+
+function AdminEventsTable({ events }: { events: Event[] }) {
   const notify = useToast();
-  const [events, setEvents] = useState(initial);
+  const addSeats = useAddSeats();
+  const remove = useDeleteEvent();
   const [action, setAction] = useState<Action>(null);
   const [seats, setSeats] = useState(10);
-  const close = () => setAction(null);
-
-  const addSeats = (id: string, n: number) =>
-    setEvents((list) => list.map((e) => (e.id === id ? { ...e, capacity: e.capacity + n, seatsAvailable: e.seatsAvailable + n } : e)));
+  const [actionError, setActionError] = useState<string>();
+  const close = () => {
+    setAction(null);
+    setActionError(undefined);
+  };
 
   return (
     <>
@@ -70,9 +136,12 @@ export function AdminEventsTable({ initial }: { initial: Event[] }) {
         <Dialog open onClose={close} title="Add seats" description={`${action.event.name} has ${action.event.capacity} seats. Capacity can only go up.`}>
           <form
             className="flex flex-col gap-6"
-            onSubmit={(ev) => {
+            onSubmit={async (ev) => {
               ev.preventDefault();
-              addSeats(action.event.id, seats);
+              const parsed = parseAddSeats({ seats });
+              if (!parsed.ok) return setActionError(parsed.errors[0]!.message);
+              const res = await addSeats.mutate({ id: action.event.id, input: parsed.value });
+              if (!res.ok) return setActionError(errorMessage(res.error));
               notify(`Added ${seats} seats to ${action.event.name}`);
               close();
             }}
@@ -83,17 +152,20 @@ export function AdminEventsTable({ initial }: { initial: Event[] }) {
                 type="number"
                 inputMode="numeric"
                 min={1}
-                max={MAX_SEATS_ADDED}
+                max={LIMITS.capacityMax}
                 required
                 value={seats}
-                onChange={(ev) => setSeats(Math.max(1, Math.min(MAX_SEATS_ADDED, Math.trunc(ev.target.valueAsNumber) || 1)))}
+                onChange={(ev) => setSeats(Math.max(1, Math.min(LIMITS.capacityMax, Math.trunc(ev.target.valueAsNumber) || 1)))}
                 className="field font-normal tabular-nums"
               />
             </label>
+            {actionError && <p role="alert" className="text-sm font-medium text-danger">{actionError}</p>}
             <p className="text-sm text-text-muted">New capacity: <span className="font-semibold tabular-nums text-text">{action.event.capacity + seats}</span></p>
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" onClick={close} className="btn btn-secondary">Cancel</button>
-              <button type="submit" className="btn btn-primary">Add</button>
+              <button type="submit" disabled={addSeats.isPending} aria-busy={addSeats.isPending} className="btn btn-primary">
+                {addSeats.isPending ? "Adding" : "Add"}
+              </button>
             </div>
           </form>
         </Dialog>
@@ -107,18 +179,22 @@ export function AdminEventsTable({ initial }: { initial: Event[] }) {
           title="Delete this event?"
           description={`${action.event.name} will be removed. Events with confirmed bookings can't be deleted.`}
         >
+          {actionError && <p role="alert" className="text-sm font-medium text-danger">{actionError}</p>}
           <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
             <button type="button" onClick={close} className="btn btn-secondary">Keep it</button>
             <button
               type="button"
-              onClick={() => {
-                setEvents((list) => list.filter((x) => x.id !== action.event.id));
+              disabled={remove.isPending}
+              aria-busy={remove.isPending}
+              onClick={async () => {
+                const res = await remove.mutate(action.event.id);
+                if (!res.ok) return setActionError(errorMessage(res.error));
                 notify("Event deleted");
                 close();
               }}
               className="btn btn-danger"
             >
-              Delete event
+              {remove.isPending ? "Deleting" : "Delete event"}
             </button>
           </div>
         </Dialog>

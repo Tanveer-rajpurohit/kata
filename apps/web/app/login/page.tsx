@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AuthShell } from "../../components/auth/auth-shell";
 import { LoginForm } from "../../components/auth/auth-forms";
 
@@ -12,7 +13,10 @@ export default function LoginPage() {
       heroSrc="/images/events/golden-dj.webp"
       heroAlt="A crowd raising hands at a golden DJ set"
     >
-      <LoginForm />
+      {/* useSearchParams (?next=) needs a Suspense boundary for static rendering. */}
+      <Suspense>
+        <LoginForm />
+      </Suspense>
     </AuthShell>
   );
 }

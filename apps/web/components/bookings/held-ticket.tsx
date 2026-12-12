@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import type { MyBooking } from "../../lib/api/types";
 import { dateParts, formatCountdown, formatPaise, formatTime } from "../../lib/format";
 import { useNow } from "../../lib/use-now";
@@ -8,17 +9,27 @@ const HOLD_MS = 5 * 60_000;
 
 interface HeldTicketProps {
   booking: MyBooking;
-  /** Epoch ms the hold dies at (from booking.expiresAt once wired). */
+  /** Epoch ms the hold dies at (booking.expiresAt, server clock). */
   expiresAtMs: number | null;
+  isBusy: boolean;
   onConfirm: () => void;
   onRelease: () => void;
+  /** Called once when the countdown hits zero, to pick up the server's EXPIRED status. */
+  onExpire: () => void;
 }
 
 /** The signature element (DESIGN.md §7): the stub's yellow strip shrinks with the hold. */
-export function HeldTicket({ booking, expiresAtMs, onConfirm, onRelease }: HeldTicketProps) {
+export function HeldTicket({ booking, expiresAtMs, isBusy, onConfirm, onRelease, onExpire }: HeldTicketProps) {
   const now = useNow();
   const left = now === null || expiresAtMs === null ? HOLD_MS : Math.max(0, expiresAtMs - now);
   const isExpired = left === 0;
+  const onExpireRef = useRef(onExpire);
+  useEffect(() => {
+    onExpireRef.current = onExpire;
+  });
+  useEffect(() => {
+    if (isExpired) onExpireRef.current();
+  }, [isExpired]);
   const { day, month } = dateParts(booking.event.startsAt);
 
   return (
@@ -53,8 +64,8 @@ export function HeldTicket({ booking, expiresAtMs, onConfirm, onRelease }: HeldT
         <p className="text-sm text-text-muted sm:mr-auto">
           {isExpired ? "The seats went back on sale. Book again to try for them." : "Confirm before the timer ends or the seats go back on sale."}
         </p>
-        <button type="button" onClick={onRelease} disabled={isExpired} className="btn btn-secondary">Release</button>
-        <button type="button" onClick={onConfirm} disabled={isExpired} className="btn btn-primary">
+        <button type="button" onClick={onRelease} disabled={isExpired || isBusy} className="btn btn-secondary">Release</button>
+        <button type="button" onClick={onConfirm} disabled={isExpired || isBusy} aria-busy={isBusy} className="btn btn-primary">
           Confirm {booking.tickets} {booking.tickets === 1 ? "ticket" : "tickets"}
         </button>
       </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useCheckIn } from "../../lib/api/hooks";
+import { errorMessage } from "../../lib/api/messages";
 import type { ApiErrorCode, CheckIn, Event } from "../../lib/api/types";
 import { formatTime } from "../../lib/format";
-import { MOCK_BOOKINGS, MOCK_USER, mockTicketFor } from "../../lib/mock-data";
 
 // Same QR seen again within this window is the camera re-reading it, not a new scan.
 const SAME_CODE_COOLDOWN_MS = 3000;
@@ -11,7 +12,12 @@ const SCAN_INTERVAL_MS = 250;
 const RECENT_LIMIT = 8;
 
 type ScanError = Extract<ApiErrorCode, "TICKET_NOT_FOUND" | "TICKET_WRONG_EVENT" | "TICKET_NOT_VALID">;
-type Result = { kind: "admitted"; checkIn: CheckIn } | { kind: "error"; code: ScanError };
+const SCAN_ERRORS: readonly ApiErrorCode[] = ["TICKET_NOT_FOUND", "TICKET_WRONG_EVENT", "TICKET_NOT_VALID"];
+type Result =
+  | { kind: "admitted"; checkIn: CheckIn }
+  | { kind: "error"; code: ScanError }
+  /** Not an answer about the ticket (offline, session ended): scan again, don't turn them away. */
+  | { kind: "failed"; message: string };
 interface RecentScan {
   id: number;
   at: number;
@@ -34,28 +40,8 @@ const MESSAGES: Record<ScanError, { title: string; body: string }> = {
   TICKET_NOT_FOUND: { title: "Not a Kata ticket", body: "The code doesn't match any ticket. Ask to see it in the app." },
 };
 
-/**
- * Demo stand-in for POST /api/events/:id/check-in, with the same answers. Scanned
- * ids live in a ref for the session; the real check is the server's conditional UPDATE.
- */
-function useMockCheckIn(eventId: string) {
-  const scanned = useRef(new Map<string, CheckIn>());
-  return (code: string): Result => {
-    const booking = MOCK_BOOKINGS.find((b) => mockTicketFor(b).code === code);
-    if (!booking) return { kind: "error", code: "TICKET_NOT_FOUND" };
-    if (booking.eventId !== eventId) return { kind: "error", code: "TICKET_WRONG_EVENT" };
-    if (booking.status !== "CONFIRMED") return { kind: "error", code: "TICKET_NOT_VALID" };
-    const previous = scanned.current.get(booking.id);
-    const checkIn: CheckIn = previous
-      ? { ...previous, isFirstScan: false, scanCount: previous.scanCount + 1 }
-      : { bookingId: booking.id, tickets: booking.tickets, holderName: MOCK_USER.name, checkedInAt: new Date().toISOString(), isFirstScan: true, scanCount: 1 };
-    scanned.current.set(booking.id, checkIn);
-    return { kind: "admitted", checkIn };
-  };
-}
-
 export function CheckInScanner({ event, admittedBefore }: { event: Event; admittedBefore: number }) {
-  const checkIn = useMockCheckIn(event.id);
+  const checkIn = useCheckIn(event.id);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastCode = useRef<{ code: string; at: number } | null>(null);
   const [camera, setCamera] = useState<"off" | "starting" | "on" | "unsupported" | "denied">("off");
@@ -64,15 +50,19 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
   const [recent, setRecent] = useState<RecentScan[]>([]);
   const [admitted, setAdmitted] = useState(admittedBefore);
   const sold = event.capacity - event.seatsAvailable;
-  const demoCode = MOCK_BOOKINGS.filter((b) => b.eventId === event.id && b.status === "CONFIRMED").map((b) => mockTicketFor(b).code)[0];
 
-  const verify = (raw: string) => {
+  const verify = async (raw: string) => {
     const code = raw.trim();
     if (!code) return;
     const now = Date.now();
     if (lastCode.current && lastCode.current.code === code && now - lastCode.current.at < SAME_CODE_COOLDOWN_MS) return;
     lastCode.current = { code, at: now };
-    const next = checkIn(code);
+    const res = await checkIn.mutate(code);
+    const next: Result = res.ok
+      ? { kind: "admitted", checkIn: res.data.checkIn }
+      : SCAN_ERRORS.includes(res.error.code)
+        ? { kind: "error", code: res.error.code as ScanError }
+        : { kind: "failed", message: errorMessage(res.error, "Couldn't check that code. Scan it again.") };
     setResult(next);
     setRecent((list) => [{ id: now, at: now, result: next }, ...list].slice(0, RECENT_LIMIT));
     if (next.kind === "admitted" && next.checkIn.isFirstScan) setAdmitted((n) => n + next.checkIn.tickets);
@@ -105,7 +95,7 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
         timer = setInterval(async () => {
           if (video.readyState < 2) return;
           const [hit] = await detector.detect(video).catch(() => []);
-          if (hit) verifyRef.current(hit.rawValue);
+          if (hit) void verifyRef.current(hit.rawValue);
         }, SCAN_INTERVAL_MS);
       })
       .catch(() => setCamera("denied"));
@@ -164,7 +154,7 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
           onSubmit={(e) => {
             e.preventDefault();
             lastCode.current = null;
-            verify(manual);
+            void verify(manual);
             setManual("");
           }}
         >
@@ -180,13 +170,10 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
               spellCheck={false}
               className="field min-w-0 flex-1 font-mono text-sm"
             />
-            <button type="submit" className="btn btn-primary">Check</button>
-          </div>
-          {demoCode && (
-            <button type="button" onClick={() => setManual(demoCode)} className="self-start text-sm text-text-muted underline underline-offset-4 hover:text-text">
-              Fill a demo ticket for this event
+            <button type="submit" disabled={checkIn.isPending} aria-busy={checkIn.isPending} className="btn btn-primary">
+              {checkIn.isPending ? "Checking" : "Check"}
             </button>
-          )}
+          </div>
         </form>
       </div>
 
@@ -211,10 +198,12 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
               {recent.map((r) => (
                 <li key={r.id} className="flex items-center justify-between gap-4 py-3 text-sm">
                   <span className="flex items-center gap-3">
-                    <span aria-hidden className={`size-2.5 rounded-full ${r.result.kind === "error" ? "bg-danger" : r.result.checkIn.isFirstScan ? "bg-jet" : "bg-sun ring-1 ring-jet"}`} />
+                    <span aria-hidden className={`size-2.5 rounded-full ${r.result.kind !== "admitted" ? "bg-danger" : r.result.checkIn.isFirstScan ? "bg-jet" : "bg-sun ring-1 ring-jet"}`} />
                     {r.result.kind === "admitted"
                       ? `${r.result.checkIn.holderName}, ${r.result.checkIn.isFirstScan ? `${r.result.checkIn.tickets} in` : `back in (scan ${r.result.checkIn.scanCount})`}`
-                      : MESSAGES[r.result.code].title}
+                      : r.result.kind === "error"
+                        ? MESSAGES[r.result.code].title
+                        : "Not checked"}
                   </span>
                   <span className="tabular-nums text-text-muted">{formatTime(new Date(r.at).toISOString())}</span>
                 </li>
@@ -261,7 +250,7 @@ function ResultPanel({ result }: { result: Result | null }) {
       </div>
     );
   }
-  const message = MESSAGES[result.code];
+  const message = result.kind === "error" ? MESSAGES[result.code] : { title: "Not checked", body: result.message };
   return (
     <div role="alert" className="animate-stamp flex min-h-48 flex-col justify-center rounded-lg bg-danger p-8 text-paper">
       <p className="type-title">{message.title}</p>

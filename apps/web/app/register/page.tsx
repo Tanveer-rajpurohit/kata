@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { AuthShell } from "../../components/auth/auth-shell";
 import { RegisterForm } from "../../components/auth/auth-forms";
 
@@ -12,7 +13,10 @@ export default function RegisterPage() {
       heroSrc="/images/events/red-curtain.webp"
       heroAlt="Guests under red light behind a velvet curtain"
     >
-      <RegisterForm />
+      {/* useSearchParams (?next=) needs a Suspense boundary for static rendering. */}
+      <Suspense>
+        <RegisterForm />
+      </Suspense>
     </AuthShell>
   );
 }

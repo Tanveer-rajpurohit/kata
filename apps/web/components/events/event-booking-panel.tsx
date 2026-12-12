@@ -1,6 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
+import { useSession } from "../../lib/api/hooks";
 import type { Event } from "../../lib/api/types";
 import { formatPaise } from "../../lib/format";
 import { BookDialog } from "./book-dialog";
@@ -10,6 +12,7 @@ const FEW_SEATS = 10;
 /** Desktop: a sticky panel beside the details. Mobile: a bar above the tab bar, in thumb reach. */
 export function EventBookingPanel({ event }: { event: Event }) {
   const [isBooking, setIsBooking] = useState(false);
+  const { status } = useSession();
   const isSoldOut = event.seatsAvailable === 0;
   const taken = Math.round(((event.capacity - event.seatsAvailable) / event.capacity) * 100);
   const availability = isSoldOut
@@ -18,11 +21,15 @@ export function EventBookingPanel({ event }: { event: Event }) {
       ? `Only ${event.seatsAvailable} seats left`
       : `${event.seatsAvailable} seats left`;
 
-  const action = (
-    <button type="button" onClick={() => setIsBooking(true)} disabled={isSoldOut} className="btn btn-primary w-full">
-      {isSoldOut ? "Sold out" : "Book tickets"}
-    </button>
-  );
+  // Visitors go to log in and come straight back here.
+  const action =
+    status === "anonymous" && !isSoldOut ? (
+      <Link href={`/login?next=/events/${event.id}`} className="btn btn-primary w-full">Log in to book</Link>
+    ) : (
+      <button type="button" onClick={() => setIsBooking(true)} disabled={isSoldOut || status === "loading"} className="btn btn-primary w-full">
+        {isSoldOut ? "Sold out" : "Book tickets"}
+      </button>
+    );
 
   return (
     <>
@@ -46,7 +53,7 @@ export function EventBookingPanel({ event }: { event: Event }) {
         </div>
       </aside>
 
-      <div className="fixed inset-x-0 bottom-16 z-30 border-t border-line bg-ground px-6 py-3 lg:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-30 border-t border-line bg-ground px-6 py-3 lg:hidden">
         <div className="flex items-center gap-4">
           <p className="shrink-0">
             <span className="block text-xl font-semibold tabular-nums">{formatPaise(event.ticketPricePaise)}</span>

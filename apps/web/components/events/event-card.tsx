@@ -2,11 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useSession } from "../../lib/api/hooks";
 import type { Event } from "../../lib/api/types";
 import { dateParts, formatPaise, formatTime, formatWeekdayDate } from "../../lib/format";
 import { eventPhoto } from "../../lib/event-photo";
-import { CATEGORY_LABEL } from "../../lib/mock-data";
+import { CATEGORY_LABEL } from "../../lib/categories";
 import { BookDialog } from "./book-dialog";
 
 // At or below this, "left" turns into a nudge.
@@ -15,6 +17,8 @@ const FEW_SEATS = 10;
 /** Photo-led card: the picture sells the night, the line below answers when, where and how much. */
 export function EventCard({ event, isPriority = false }: { event: Event; isPriority?: boolean }) {
   const [isBooking, setIsBooking] = useState(false);
+  const router = useRouter();
+  const { status } = useSession();
   const { day, month } = dateParts(event.startsAt);
   const isSoldOut = event.seatsAvailable === 0;
   const isFew = !isSoldOut && event.seatsAvailable <= FEW_SEATS;
@@ -59,7 +63,7 @@ export function EventCard({ event, isPriority = false }: { event: Event; isPrior
           </p>
           <button
             type="button"
-            onClick={() => setIsBooking(true)}
+            onClick={() => (status === "anonymous" ? router.push(`/login?next=/events/${event.id}`) : setIsBooking(true))}
             disabled={isSoldOut}
             className="btn btn-primary relative z-10 min-h-11 px-5 text-sm"
           >

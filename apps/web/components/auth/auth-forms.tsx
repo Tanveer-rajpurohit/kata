@@ -1,37 +1,38 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { useForgotPassword, useLogin, useLogout, useRegister, useResetPassword } from "../../lib/api/hooks";
+import { errorMessage } from "../../lib/api/messages";
+import { fieldError, parseForgotPassword, parseLogin, parseRegister, parseResetPassword } from "../../lib/api/schemas";
+import { type FieldError, isFieldErrors, type User } from "../../lib/api/types";
 import { Field } from "./field";
 
-// Demo only: nothing is sent anywhere. The delay lets the loading state be seen.
-const DEMO_DELAY_MS = 900;
-const MIN_PASSWORD_LENGTH = 8;
-
-type Phase = "idle" | "submitting" | "done";
 type AccountType = "member" | "admin";
 
-interface DemoSubmit {
-  phase: Phase;
-  run: () => void;
+/** Only same-site paths: an open redirect would let a link send people anywhere after login. */
+function safeNext(next: string | null, fallback: string): string {
+  return next && next.startsWith("/") && !next.startsWith("//") ? next : fallback;
 }
 
-function useDemoSubmit(): DemoSubmit {
-  const [phase, setPhase] = useState<Phase>("idle");
-  const run = () => {
-    setPhase("submitting");
-    setTimeout(() => setPhase("done"), DEMO_DELAY_MS);
-  };
-  return { phase, run };
-}
+const homeFor = (user: User) => (user.role === "ADMIN" ? "/admin/events" : "/");
 
-function SubmitButton({ phase, label }: { phase: Phase; label: string }) {
-  const isBusy = phase === "submitting";
+function SubmitButton({ isBusy, label }: { isBusy: boolean; label: string }) {
   return (
     <button type="submit" disabled={isBusy} aria-busy={isBusy} className="btn btn-primary btn-tactile mt-2 w-full">
       {isBusy ? <span className="size-4 animate-spin rounded-full border-2 border-on-action border-t-transparent" aria-hidden /> : null}
       {isBusy ? "One moment" : label}
     </button>
+  );
+}
+
+function FormError({ message }: { message: string | undefined }) {
+  if (!message) return null;
+  return (
+    <p role="alert" className="rounded-sm bg-surface px-4 py-3 text-sm font-medium text-danger">
+      {message}
+    </p>
   );
 }
 
@@ -57,31 +58,60 @@ function AccountTypeSwitch({ value, onChange }: { value: AccountType; onChange: 
   );
 }
 
-function DemoNotice({ children }: { children: React.ReactNode }) {
-  return (
-    <p role="status" className="animate-ticket-in rounded-sm bg-highlight px-4 py-3 text-sm font-medium text-jet">
-      {children}
-    </p>
-  );
-}
+const formValues = (form: HTMLFormElement) => Object.fromEntries(new FormData(form)) as Record<string, string>;
+const serverFieldErrors = (details: unknown): FieldError[] => (isFieldErrors(details) ? details : []);
 
 export function LoginForm() {
-  const { phase, run } = useDemoSubmit();
+  const router = useRouter();
+  const next = useSearchParams().get("next");
+  const login = useLogin();
+  const logout = useLogout();
   const [accountType, setAccountType] = useState<AccountType>("member");
+  const [errors, setErrors] = useState<FieldError[]>([]);
+  const [formError, setFormError] = useState<string>();
+
   return (
     <form
       noValidate
       className="flex flex-col gap-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        run();
+        setFormError(undefined);
+        const parsed = parseLogin(formValues(e.currentTarget));
+        setErrors(parsed.ok ? [] : parsed.errors);
+        if (!parsed.ok) return;
+        const res = await login.mutate(parsed.value);
+        if (!res.ok) {
+          setErrors(serverFieldErrors(res.error.details));
+          setFormError(errorMessage(res.error));
+          return;
+        }
+        // The switch is a statement of intent; the role on the account is what counts.
+        if (accountType === "admin" && res.data.user.role !== "ADMIN") {
+          await logout.mutate();
+          setFormError("This account doesn't have admin access. Log in as a member instead.");
+          return;
+        }
+        router.replace(safeNext(next, homeFor(res.data.user)));
       }}
     >
       <AccountTypeSwitch value={accountType} onChange={setAccountType} />
-      <Field label="Email" type="email" name="email" autoComplete="email" inputMode="email" placeholder={accountType === "admin" ? "you@yourvenue.com" : "you@example.com"} required />
-      <Field label="Password" type="password" name="password" autoComplete="current-password" required />
-      <SubmitButton phase={phase} label={accountType === "admin" ? "Log in as admin" : "Log in"} />
-      {phase === "done" && <DemoNotice>Demo screen: sign-in is not connected yet.</DemoNotice>}
+      <Field
+        label="Email"
+        type="email"
+        name="email"
+        autoComplete="email"
+        inputMode="email"
+        placeholder={accountType === "admin" ? "you@yourvenue.com" : "you@example.com"}
+        error={fieldError(errors, "email")}
+        required
+      />
+      <Field label="Password" type="password" name="password" autoComplete="current-password" error={fieldError(errors, "password")} required />
+      <FormError message={formError} />
+      <SubmitButton isBusy={login.isPending} label={accountType === "admin" ? "Log in as admin" : "Log in"} />
+      <Link href="/forgot-password" className="self-center text-sm font-medium text-text-muted underline-offset-4 hover:text-text hover:underline">
+        Forgot your password?
+      </Link>
       <p className="pt-4 text-center text-sm text-text-muted">
         New here?{" "}
         <Link href="/register" className="font-semibold text-text underline underline-offset-4 hover:text-text-muted">
@@ -93,62 +123,168 @@ export function LoginForm() {
 }
 
 export function RegisterForm() {
-  const { phase, run } = useDemoSubmit();
+  const router = useRouter();
+  const next = useSearchParams().get("next");
+  const register = useRegister();
   const [accountType, setAccountType] = useState<AccountType>("member");
-  const [passwordError, setPasswordError] = useState<string>();
-  const [inviteError, setInviteError] = useState<string>();
-  const isAdmin = accountType === "admin";
+  const [errors, setErrors] = useState<FieldError[]>([]);
+  const [formError, setFormError] = useState<string>();
 
   return (
     <form
       noValidate
       className="flex flex-col gap-4"
-      onSubmit={(e) => {
+      onSubmit={async (e) => {
         e.preventDefault();
-        const form = new FormData(e.currentTarget);
-        const password = String(form.get("password") ?? "");
-        const invite = String(form.get("inviteCode") ?? "").trim();
-        const nextPasswordError = password.length < MIN_PASSWORD_LENGTH ? `Password must be at least ${MIN_PASSWORD_LENGTH} characters` : undefined;
-        const nextInviteError = isAdmin && !invite ? "Enter the invite code from your organiser" : undefined;
-        setPasswordError(nextPasswordError);
-        setInviteError(nextInviteError);
-        if (nextPasswordError || nextInviteError) return;
-        run();
+        setFormError(undefined);
+        const parsed = parseRegister(formValues(e.currentTarget));
+        setErrors(parsed.ok ? [] : parsed.errors);
+        if (!parsed.ok) return;
+        const res = await register.mutate(parsed.value);
+        if (!res.ok) {
+          setErrors(serverFieldErrors(res.error.details));
+          setFormError(errorMessage(res.error));
+          return;
+        }
+        router.replace(safeNext(next, "/"));
       }}
     >
       <AccountTypeSwitch value={accountType} onChange={setAccountType} />
-      <Field label="Name" name="name" autoComplete="name" placeholder="Your name" required />
-      <Field label="Email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="you@example.com" required />
-      <Field
-        label="Password"
-        type="password"
-        name="password"
-        autoComplete="new-password"
-        hint={`At least ${MIN_PASSWORD_LENGTH} characters`}
-        error={passwordError}
-        required
-      />
-      {isAdmin && (
+      {accountType === "admin" ? (
+        // Admins are promoted by an existing admin; self-service admin sign-up would be a privilege escalation.
+        <div className="flex flex-col gap-3 rounded-md bg-surface p-6">
+          <p className="font-semibold">Admin accounts are set up by your organiser</p>
+          <p className="type-meta">
+            Create a member account first, then ask an existing admin at your venue to give it admin access. Already an admin?
+          </p>
+          <Link href="/login" className="btn btn-primary self-start">Log in as admin</Link>
+        </div>
+      ) : (
         <>
-          <Field label="Organisation" name="organisation" autoComplete="organization" placeholder="Venue or promoter name" required />
+          <Field label="Name" name="name" autoComplete="name" placeholder="Your name" error={fieldError(errors, "name")} required />
           <Field
-            label="Invite code"
-            name="inviteCode"
-            autoComplete="off"
-            hint="Admin accounts need an invite from an existing admin."
-            error={inviteError}
+            label="Email"
+            type="email"
+            name="email"
+            autoComplete="email"
+            inputMode="email"
+            placeholder="you@example.com"
+            error={fieldError(errors, "email")}
             required
           />
+          <Field
+            label="Password"
+            type="password"
+            name="password"
+            autoComplete="new-password"
+            hint="At least 8 characters"
+            error={fieldError(errors, "password")}
+            required
+          />
+          <FormError message={formError} />
+          <SubmitButton isBusy={register.isPending} label="Create account" />
         </>
       )}
-      <SubmitButton phase={phase} label={isAdmin ? "Request admin account" : "Create account"} />
-      {phase === "done" && <DemoNotice>Demo screen: accounts are not created yet.</DemoNotice>}
       <p className="pt-4 text-center text-sm text-text-muted">
         Already have an account?{" "}
         <Link href="/login" className="font-semibold text-text underline underline-offset-4 hover:text-text-muted">
           Log in
         </Link>
       </p>
+    </form>
+  );
+}
+
+export function ForgotPasswordForm() {
+  const forgot = useForgotPassword();
+  const [errors, setErrors] = useState<FieldError[]>([]);
+  const [sentTo, setSentTo] = useState<string>();
+  const [formError, setFormError] = useState<string>();
+
+  if (sentTo) {
+    return (
+      <div role="status" className="flex flex-col gap-4">
+        <p className="rounded-sm bg-highlight px-4 py-3 font-medium text-jet">
+          If {sentTo} has an account, a reset link is on its way. It works for one hour.
+        </p>
+        <Link href="/login" className="btn btn-secondary">Back to log in</Link>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setFormError(undefined);
+        const parsed = parseForgotPassword(formValues(e.currentTarget));
+        setErrors(parsed.ok ? [] : parsed.errors);
+        if (!parsed.ok) return;
+        const res = await forgot.mutate(parsed.value);
+        if (res.ok) setSentTo(parsed.value.email);
+        else setFormError(errorMessage(res.error));
+      }}
+    >
+      <Field label="Email" type="email" name="email" autoComplete="email" inputMode="email" error={fieldError(errors, "email")} required />
+      <FormError message={formError} />
+      <SubmitButton isBusy={forgot.isPending} label="Send reset link" />
+      <Link href="/login" className="self-center text-sm font-medium text-text-muted underline-offset-4 hover:text-text hover:underline">
+        Back to log in
+      </Link>
+    </form>
+  );
+}
+
+export function ResetPasswordForm() {
+  const token = useSearchParams().get("token") ?? "";
+  const reset = useResetPassword();
+  const [errors, setErrors] = useState<FieldError[]>([]);
+  const [isDone, setIsDone] = useState(false);
+  const [formError, setFormError] = useState<string>();
+
+  if (isDone) {
+    return (
+      <div role="status" className="flex flex-col gap-4">
+        <p className="rounded-sm bg-highlight px-4 py-3 font-medium text-jet">Password updated. You&apos;re signed out everywhere; log in with the new one.</p>
+        <Link href="/login" className="btn btn-primary">Log in</Link>
+      </div>
+    );
+  }
+
+  return (
+    <form
+      noValidate
+      className="flex flex-col gap-4"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setFormError(undefined);
+        const parsed = parseResetPassword({ token, password: formValues(e.currentTarget).password });
+        setErrors(parsed.ok ? [] : parsed.errors);
+        if (!parsed.ok) {
+          setFormError(fieldError(parsed.errors, "token"));
+          return;
+        }
+        const res = await reset.mutate(parsed.value);
+        if (res.ok) setIsDone(true);
+        else setFormError(errorMessage(res.error));
+      }}
+    >
+      <Field
+        label="New password"
+        type="password"
+        name="password"
+        autoComplete="new-password"
+        hint="At least 8 characters"
+        error={fieldError(errors, "password")}
+        required
+      />
+      <FormError message={formError} />
+      <SubmitButton isBusy={reset.isPending} label="Set new password" />
+      <Link href="/forgot-password" className="self-center text-sm font-medium text-text-muted underline-offset-4 hover:text-text hover:underline">
+        Need a new link?
+      </Link>
     </form>
   );
 }

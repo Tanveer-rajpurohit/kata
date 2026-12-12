@@ -2,29 +2,38 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { User } from "../lib/api/types";
+import { useSession } from "../lib/api/hooks";
 import { SiteFooter } from "./site-footer";
 import { Wordmark } from "./wordmark";
 
-const LINKS = [
+const MEMBER_LINKS = [
   { href: "/", label: "Home", icon: HomeIcon },
   { href: "/events", label: "Events", icon: TicketIcon },
   { href: "/bookings", label: "My tickets", icon: StubIcon },
   { href: "/profile", label: "Profile", icon: PersonIcon },
+] as const;
+// Visitors get the same tab bar, so the app feels the same before and after sign-in.
+const VISITOR_LINKS = [
+  { href: "/", label: "Home", icon: HomeIcon },
+  { href: "/events", label: "Events", icon: TicketIcon },
+  { href: "/login", label: "Log in", icon: PersonIcon },
 ] as const;
 
 const isActive = (pathname: string, href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
 /**
  * Shopper chrome. Signed out: the wordmark and Log in, nothing else to decide.
- * Signed in: four plain links on the right; on phones they move to a tab bar.
+ * Signed in: four plain links on the right. On phones a native-style tab bar
+ * sits at the bottom, in thumb reach, for visitors and members alike.
  * Admin tools live in /admin with their own chrome.
  */
-export function AppShell({ user, children }: { user: User | null; children: React.ReactNode }) {
+export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const { user, isAdmin, status } = useSession();
+  const tabs = user ? MEMBER_LINKS : VISITOR_LINKS;
 
   return (
-    <div className={`flex min-h-dvh flex-col bg-ground ${user ? "pb-20 lg:pb-0" : ""}`}>
+    <div className="flex min-h-dvh flex-col bg-ground pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-sm focus:bg-jet focus:px-4 focus:py-2 focus:text-paper">
         Skip to content
       </a>
@@ -38,7 +47,14 @@ export function AppShell({ user, children }: { user: User | null; children: Reac
             <>
               <span className="sr-only">Signed in as {user.email}</span>
               <ul className="hidden items-center gap-1 lg:flex">
-                {LINKS.map((l) => (
+                {isAdmin && (
+                  <li>
+                    <Link href="/admin/events" className="rounded-sm px-4 py-2 text-[15px] font-semibold text-text transition-colors duration-150 hover:bg-surface">
+                      Admin
+                    </Link>
+                  </li>
+                )}
+                {MEMBER_LINKS.map((l) => (
                   <li key={l.href}>
                     <Link
                       href={l.href}
@@ -51,8 +67,10 @@ export function AppShell({ user, children }: { user: User | null; children: Reac
                 ))}
               </ul>
             </>
+          ) : status === "loading" ? (
+            <span aria-hidden className="h-10 w-20 animate-pulse rounded-md bg-surface" />
           ) : (
-            <Link href="/login" className="btn btn-primary min-h-10 px-5 text-sm">Log in</Link>
+            <Link href="/login" className="btn btn-primary hidden min-h-10 px-5 text-sm lg:inline-flex">Log in</Link>
           )}
         </nav>
       </header>
@@ -60,17 +78,17 @@ export function AppShell({ user, children }: { user: User | null; children: Reac
       <div id="main" className="flex-1">{children}</div>
       <SiteFooter />
 
-      {user && (
+      {status !== "loading" && (
         <nav aria-label="Tabs" className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-ground pb-[env(safe-area-inset-bottom)] lg:hidden">
-          <ul className="grid grid-cols-4">
-            {LINKS.map((l) => {
+          <ul className={`grid ${tabs.length === 4 ? "grid-cols-4" : "grid-cols-3"}`}>
+            {tabs.map((l) => {
               const active = isActive(pathname, l.href);
               return (
                 <li key={l.href}>
                   <Link
                     href={l.href}
                     aria-current={active ? "page" : undefined}
-                    className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-text-muted aria-[current=page]:text-text"
+                    className="flex min-h-16 flex-col items-center justify-center gap-1 text-xs font-medium text-text-muted transition-transform duration-150 active:scale-[0.94] aria-[current=page]:text-text"
                   >
                     <l.icon isActive={active} />
                     {l.label}

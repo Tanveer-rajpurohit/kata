@@ -29,6 +29,9 @@ const fontVar = (name: string, fallback: string) =>
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
+    // Uploaded photos come from object storage on another origin; without CORS
+    // mode the canvas is tainted and toBlob() throws. MinIO and S3 send the header.
+    img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error(`Could not load ${src}`));
     img.src = src;
