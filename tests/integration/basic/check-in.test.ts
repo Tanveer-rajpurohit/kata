@@ -6,7 +6,8 @@ import { bearer, insertEvent, logTypes, registerAdmin, registerUser, type TestUs
 import { expectError } from "../../support/http.js";
 
 // A confirmed booking has one QR ticket for the whole party. Door staff (admins)
-// scan it per event: the first scan admits, every later scan says "already scanned".
+// scan it per event. Re-entry is allowed: a later scan still admits, but tells
+// the admin it is not the first scan, when the first one was, and how many so far.
 describe("tickets and check-in", () => {
   const { app, pool } = buildTestApp({ pool: createTestPool() });
   let user: TestUser;
@@ -66,17 +67,31 @@ describe("tickets and check-in", () => {
         bookingId: res.body.checkIn.bookingId,
         tickets: res.body.checkIn.tickets,
         holderName: res.body.checkIn.holderName,
+        isFirstScan: res.body.checkIn.isFirstScan,
+        scanCount: res.body.checkIn.scanCount,
         hasTime: typeof res.body.checkIn.checkedInAt === "string",
         log: (await logTypes(pool, bookingId)).includes("TICKET_CHECKED_IN"),
-      }).toEqual({ status: 200, bookingId, tickets: 3, holderName: "Test User", hasTime: true, log: true });
+      }).toEqual({ status: 200, bookingId, tickets: 3, holderName: "Test User", isFirstScan: true, scanCount: 1, hasTime: true, log: true });
     });
 
-    it("should return 409 ALREADY_CHECKED_IN with the first scan time on every later scan", async () => {
+    it("should still admit a later scan (re-entry) but flag it with the first scan time and the count", async () => {
       const code = await codeOf(await book());
       const first = await scan(code);
-      const second = await scan(code);
-      expectError(second, 409, "ALREADY_CHECKED_IN");
-      expect(second.body.error.details.checkedInAt).toBe(first.body.checkIn.checkedInAt);
+      await scan(code);
+      const third = await scan(code);
+      expect({
+        status: third.status,
+        isFirstScan: third.body.checkIn.isFirstScan,
+        scanCount: third.body.checkIn.scanCount,
+        checkedInAt: third.body.checkIn.checkedInAt,
+      }).toEqual({ status: 200, isFirstScan: false, scanCount: 3, checkedInAt: first.body.checkIn.checkedInAt });
+    });
+
+    it("should keep the ticket viewable by its owner after scanning", async () => {
+      const bookingId = await book();
+      await scan(await codeOf(bookingId));
+      const res = await ticketOf(bookingId);
+      expect({ status: res.status, hasCode: typeof res.body.ticket.code === "string" }).toEqual({ status: 200, hasCode: true });
     });
 
     it("should show the ticket as checked in to its owner afterwards", async () => {
