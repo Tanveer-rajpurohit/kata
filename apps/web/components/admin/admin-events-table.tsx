@@ -2,17 +2,19 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useAddSeats, useAdminEvents, useDeleteEvent } from "../../lib/api/hooks";
+import { useAddSeats, useAdminEvents, useDeleteEvent, useEventSearch } from "../../lib/api/hooks";
 import { errorMessage } from "../../lib/api/messages";
 import { LIMITS, parseAddSeats } from "../../lib/api/schemas";
 import type { Event } from "../../lib/api/types";
 import { formatPaise, formatTime, formatWeekdayDate } from "../../lib/format";
 import { CATEGORY_LABEL } from "../../lib/categories";
+import { useDebounced } from "../../lib/use-debounced";
 import { useToast } from "../toast";
 import { ErrorState } from "../require-session";
 import { Dialog } from "../ui/dialog";
 
 const NEARLY_FULL = 10;
+const SEARCH_DEBOUNCE_MS = 300;
 
 type Action = { kind: "seats" | "delete"; event: Event } | null;
 
@@ -20,6 +22,12 @@ type Action = { kind: "seats" | "delete"; event: Event } | null;
 export function AdminEventsDashboard() {
   const list = useAdminEvents();
   const events = list.data ?? [];
+  // The list is paginated soonest-first, so search is how an organiser reaches next month's event.
+  const [query, setQuery] = useState("");
+  const q = useDebounced(query.trim(), SEARCH_DEBOUNCE_MS);
+  const search = useEventSearch(q ? { q } : null);
+  const shown = q ? search : list;
+  const rows = shown.data ?? [];
   const sold = events.reduce((n, e) => n + e.capacity - e.seatsAvailable, 0);
   const revenue = events.reduce((n, e) => n + (e.capacity - e.seatsAvailable) * e.ticketPricePaise, 0);
   const stats = [
@@ -50,13 +58,33 @@ export function AdminEventsDashboard() {
         ))}
       </dl>
 
-      {list.error && !list.data ? (
-        <ErrorState title="Couldn't load events" body={errorMessage(list.error)} onRetry={list.refetch} />
-      ) : list.isLoading ? (
+      <div className="relative">
+        <label htmlFor="admin-event-search" className="sr-only">Search events</label>
+        <input
+          id="admin-event-search"
+          type="search"
+          enterKeyHint="search"
+          autoComplete="off"
+          maxLength={100}
+          placeholder="Search by name, venue or code"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="field h-12 w-full lg:max-w-md"
+        />
+      </div>
+
+      {shown.error && !shown.data ? (
+        <ErrorState title="Couldn't load events" body={errorMessage(shown.error)} onRetry={shown.refetch} />
+      ) : shown.isLoading ? (
         <div aria-busy className="flex flex-col gap-2">
           {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-16 animate-pulse rounded-sm bg-surface" />)}
         </div>
-      ) : events.length === 0 ? (
+      ) : q && rows.length === 0 ? (
+        <div className="flex flex-col items-start gap-4 rounded-md bg-surface p-8">
+          <p className="type-heading">No events match &ldquo;{q}&rdquo;</p>
+          <button type="button" onClick={() => setQuery("")} className="btn btn-secondary">Clear search</button>
+        </div>
+      ) : rows.length === 0 ? (
         <div className="flex flex-col items-start gap-4 rounded-md bg-surface p-8">
           <p className="type-heading">No upcoming events</p>
           <p className="type-meta">Create the first one. It goes on sale as soon as you save it.</p>
@@ -64,10 +92,10 @@ export function AdminEventsDashboard() {
         </div>
       ) : (
         <>
-          <AdminEventsTable events={events} />
-          {list.hasMore && (
-            <button type="button" onClick={list.fetchMore} disabled={list.isFetchingMore} className="btn btn-secondary self-center">
-              {list.isFetchingMore ? "Loading" : "Show more events"}
+          <AdminEventsTable events={rows} />
+          {shown.hasMore && (
+            <button type="button" onClick={shown.fetchMore} disabled={shown.isFetchingMore} className="btn btn-secondary self-center">
+              {shown.isFetchingMore ? "Loading" : "Show more events"}
             </button>
           )}
         </>

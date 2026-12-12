@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { newIdempotencyKey } from "../../lib/api";
 import { useBook, useHold } from "../../lib/api/hooks";
 import { errorMessage } from "../../lib/api/messages";
@@ -22,6 +22,7 @@ export function BookDialog({ event, open, onClose }: { event: Event; open: boole
   const hold = useHold();
   const maxTickets = Math.max(1, Math.min(event.maxTicketsPerUser, event.seatsAvailable));
   const [tickets, setTickets] = useState(1);
+  const ticketsId = useId();
   const [busy, setBusy] = useState<Mode | null>(null);
   const [error, setError] = useState<{ message: string; isHoldClash: boolean }>();
   // One key per attempt: a retry after a timeout replays the same booking instead of making a second.
@@ -59,13 +60,15 @@ export function BookDialog({ event, open, onClose }: { event: Event; open: boole
   return (
     <Dialog open={open} onClose={onClose} title={event.name} description={`${formatWeekdayDate(event.startsAt)} · ${formatTime(event.startsAt)} · ${event.venue}`}>
       <div className="flex items-end justify-between gap-4">
-        <label className="flex flex-col gap-2 text-sm font-semibold">
-          Tickets
+        {/* A <label> wrapping the stepper buttons would bind to the first button, not the input. */}
+        <div className="flex flex-col gap-2 text-sm font-semibold">
+          <label htmlFor={ticketsId}>Tickets</label>
           <div className="flex items-center gap-2">
             <button type="button" aria-label="One fewer" onClick={() => setTickets((t) => clamp(t - 1))} disabled={tickets <= 1} className="btn btn-secondary size-12 px-0 text-lg">
               −
             </button>
             <input
+              id={ticketsId}
               type="number"
               inputMode="numeric"
               min={1}
@@ -78,7 +81,7 @@ export function BookDialog({ event, open, onClose }: { event: Event; open: boole
               +
             </button>
           </div>
-        </label>
+        </div>
         <p className="text-right">
           <span className="block text-sm text-text-muted">
             {tickets} × {formatPaise(event.ticketPricePaise)}
