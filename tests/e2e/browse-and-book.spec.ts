@@ -11,7 +11,8 @@ test.describe("browse, book and cancel", () => {
     await register(page);
   });
 
-  test("a user searches, books 2 tickets, sees them in My Bookings and cancels", async ({ page }) => {
+  test("a user searches, books 2 tickets, sees them in My tickets and cancels", async ({ page }) => {
+    await page.goto("/events");
     await page.getByRole("searchbox", { name: "Search events" }).fill(eventName);
     const card = eventCard(page, eventName);
     await expect(card).toBeVisible();
@@ -24,7 +25,7 @@ test.describe("browse, book and cancel", () => {
     await dialog.getByRole("button", { name: "Confirm booking" }).click();
     await expect(page.getByRole("status")).toContainText("Booked 2 tickets");
 
-    await page.getByRole("link", { name: "My Bookings" }).click();
+    await page.getByRole("link", { name: "My tickets" }).first().click();
     const row = page.getByRole("row").filter({ hasText: eventName });
     await expect(row).toContainText("Confirmed");
     await expect(row).toContainText("₹1,500");
@@ -36,6 +37,7 @@ test.describe("browse, book and cancel", () => {
   });
 
   test("the ticket picker cannot go above the seats left or the per-user cap", async ({ page }) => {
+    await page.goto("/events");
     await eventCard(page, eventName).getByRole("button", { name: "Book" }).click();
     const tickets = page.getByRole("dialog").getByLabel("Tickets");
     await expect(tickets).toHaveAttribute("min", "1");
@@ -43,6 +45,7 @@ test.describe("browse, book and cancel", () => {
   });
 
   test("the confirm button is disabled while the booking request is in flight", async ({ page }) => {
+    await page.goto("/events");
     await eventCard(page, eventName).getByRole("button", { name: "Book" }).click();
     const dialog = page.getByRole("dialog");
     await dialog.getByLabel("Tickets").fill("1");
@@ -56,9 +59,11 @@ test.describe("browse, book and cancel", () => {
   });
 
   test("filters by category", async ({ page }) => {
-    await page.getByLabel("Category").selectOption("theatre");
+    await page.goto("/events");
+    const categories = page.getByRole("group", { name: "Category" });
+    await categories.getByRole("button", { name: /^Theatre/ }).click();
     await expect(eventCard(page, eventName)).toHaveCount(0);
-    await page.getByLabel("Category").selectOption("concert");
+    await categories.getByRole("button", { name: /^Concert/ }).click();
     await expect(eventCard(page, eventName)).toBeVisible();
   });
 });
@@ -70,11 +75,13 @@ test.describe("unavailable events", () => {
     await logout(page);
 
     await register(page);
+    await page.goto("/events");
     await eventCard(page, name).getByRole("button", { name: "Book" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Confirm booking" }).click();
     await logout(page);
 
     await register(page);
+    await page.goto("/events");
     const card = eventCard(page, name);
     await expect(card.getByRole("button", { name: /sold out/i })).toBeDisabled();
   });

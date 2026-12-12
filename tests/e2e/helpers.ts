@@ -26,7 +26,9 @@ export async function login(page: Page, email: string, password: string) {
   await expect(page.getByRole("heading", { name: "Upcoming events" })).toBeVisible();
 }
 
+// Shoppers log out from Profile; admin pages have Log out in their own bar.
 export async function logout(page: Page) {
+  if (!page.url().includes("/admin")) await page.goto("/profile");
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login/);
 }
