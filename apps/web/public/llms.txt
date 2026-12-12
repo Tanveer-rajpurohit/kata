@@ -1,0 +1,13 @@
+# Kata
+
+> Kata sells tickets to concerts, theatre, sports and conferences in India. You can hold seats for five minutes while you decide, then confirm the booking. Prices are in Indian rupees.
+
+## What you can do
+- Browse upcoming events without an account: / (first 20 events are public)
+- Open an event to see date, venue, price and seats left: /events/{id}
+- Book up to 10 tickets per event, or hold seats for 5 minutes first
+- Cancel a confirmed booking any time before the event starts, from My Bookings
+
+## Good to know
+- A hold keeps seats for exactly five minutes. Nobody else can book them in that time. If it is not confirmed, the seats go back on sale.
+- Each event page carries schema.org Event data with start date, place, price and availability.
