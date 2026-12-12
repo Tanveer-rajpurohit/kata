@@ -45,3 +45,8 @@ docs/*.pdf
 reports/
 test-results/
 playwright-report/
+
+# secrets
+.env
+.env.*
+!.env.example

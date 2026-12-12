@@ -1,6 +1,6 @@
 import { Router } from "express";
 import type { Pool } from "@repo/db";
-import { AppError } from "./errors.js";
+import { AppError } from "../lib/errors.js";
 
 export function createHealthRouter(pool: Pool): Router {
   const router = Router();

@@ -13,7 +13,8 @@ Every acceptance line below is written so it maps to one test. Workflow per line
   - Every business rule in the brief has at least one failing-first test in git history.
   - Backend line coverage of 90% or more on `services/` and `repositories/`.
   - p95 under 200 ms for `POST /book` at 50 concurrent users on one event (local Docker, assumed target).
-- **Out of scope (V2):** seat maps, payments, waiting room, Kafka relay, refresh tokens, email.
+- **Out of scope (V2):** seat maps, payments, waiting room, Kafka relay, a real email provider (reset links go to a dev log mailer).
+- **Added 2026-12-12:** refresh tokens (rotating, httpOnly cookie), forgot/reset password, Redis sliding-window rate limits per IP and per account.
 
 ## 2. Assumptions
 
