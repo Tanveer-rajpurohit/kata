@@ -14,3 +14,19 @@ describe("loadConfig", () => {
     expect(() => loadConfig({ ...validEnv, JWT_SECRET: jwtSecret })).toThrow(/JWT_SECRET/);
   });
 });
+
+// E2E suites register dozens of accounts from one IP; they switch limits off.
+// Production must never be able to.
+describe("RATE_LIMITS", () => {
+  it("should default to on", () => {
+    expect(loadConfig(validEnv).RATE_LIMITS).toBe("on");
+  });
+
+  it("should allow off outside production", () => {
+    expect(loadConfig({ ...validEnv, NODE_ENV: "development", RATE_LIMITS: "off" }).RATE_LIMITS).toBe("off");
+  });
+
+  it("should refuse to start with limits off in production", () => {
+    expect(() => loadConfig({ ...validEnv, NODE_ENV: "production", RATE_LIMITS: "off" })).toThrow(/RATE_LIMITS/);
+  });
+});
