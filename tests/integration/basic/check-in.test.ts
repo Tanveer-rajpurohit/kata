@@ -1,0 +1,122 @@
+import request from "supertest";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { buildTestApp } from "../../support/build-test-app.js";
+import { createTestPool, truncateAll } from "../../support/db.js";
+import { bearer, insertEvent, logTypes, registerAdmin, registerUser, type TestUser } from "../../support/fixtures.js";
+import { expectError } from "../../support/http.js";
+
+// A confirmed booking has one QR ticket for the whole party. Door staff (admins)
+// scan it per event: the first scan admits, every later scan says "already scanned".
+describe("tickets and check-in", () => {
+  const { app, pool } = buildTestApp({ pool: createTestPool() });
+  let user: TestUser;
+  let admin: TestUser;
+  let eventId: string;
+
+  beforeEach(async () => {
+    await truncateAll(pool);
+    user = await registerUser(app);
+    admin = await registerAdmin(app, pool);
+    eventId = (await insertEvent(pool, admin.id, { capacity: 20 })).id;
+  });
+  afterAll(async () => {
+    await pool.end();
+  });
+
+  const book = async (mode: "book" | "hold" = "book", forEvent = eventId) => {
+    const res = await request(app).post(`/api/events/${forEvent}/${mode}`).set(bearer(user.token)).send({ tickets: 3 });
+    return res.body.booking.id as string;
+  };
+  const ticketOf = (bookingId: string, token = user.token) =>
+    request(app).get(`/api/bookings/${bookingId}/ticket`).set(bearer(token));
+  const codeOf = async (bookingId: string) => (await ticketOf(bookingId)).body.ticket.code as string;
+  const scan = (code: string, forEvent = eventId, token = admin.token) =>
+    request(app).post(`/api/events/${forEvent}/check-in`).set(bearer(token)).send({ code });
+
+  describe("GET /api/bookings/:id/ticket", () => {
+    it("should return the QR code and party size for a confirmed booking", async () => {
+      const bookingId = await book();
+      const res = await ticketOf(bookingId);
+      expect({ status: res.status, bookingId: res.body.ticket.bookingId, tickets: res.body.ticket.tickets, checkedInAt: res.body.ticket.checkedInAt }).toEqual({
+        status: 200,
+        bookingId,
+        tickets: 3,
+        checkedInAt: null,
+      });
+      expect(res.body.ticket.code).toMatch(/^KATA1\.[0-9a-f-]{36}\.[A-Za-z0-9_-]+$/);
+    });
+
+    it("should return 409 TICKET_NOT_AVAILABLE while the seats are only held", async () => {
+      expectError(await ticketOf(await book("hold")), 409, "TICKET_NOT_AVAILABLE");
+    });
+
+    it("should return 404 for someone else's booking", async () => {
+      const bookingId = await book();
+      const other = await registerUser(app);
+      expectError(await ticketOf(bookingId, other.token), 404, "BOOKING_NOT_FOUND");
+    });
+  });
+
+  describe("POST /api/events/:id/check-in", () => {
+    it("should admit on the first scan and log TICKET_CHECKED_IN", async () => {
+      const bookingId = await book();
+      const res = await scan(await codeOf(bookingId));
+      expect({
+        status: res.status,
+        bookingId: res.body.checkIn.bookingId,
+        tickets: res.body.checkIn.tickets,
+        holderName: res.body.checkIn.holderName,
+        hasTime: typeof res.body.checkIn.checkedInAt === "string",
+        log: (await logTypes(pool, bookingId)).includes("TICKET_CHECKED_IN"),
+      }).toEqual({ status: 200, bookingId, tickets: 3, holderName: "Test User", hasTime: true, log: true });
+    });
+
+    it("should return 409 ALREADY_CHECKED_IN with the first scan time on every later scan", async () => {
+      const code = await codeOf(await book());
+      const first = await scan(code);
+      const second = await scan(code);
+      expectError(second, 409, "ALREADY_CHECKED_IN");
+      expect(second.body.error.details.checkedInAt).toBe(first.body.checkIn.checkedInAt);
+    });
+
+    it("should show the ticket as checked in to its owner afterwards", async () => {
+      const bookingId = await book();
+      await scan(await codeOf(bookingId));
+      expect((await ticketOf(bookingId)).body.ticket.checkedInAt).not.toBeNull();
+    });
+
+    it("should return 404 TICKET_NOT_FOUND for a tampered code", async () => {
+      const code = await codeOf(await book());
+      expectError(await scan(`${code.slice(0, -2)}xx`), 404, "TICKET_NOT_FOUND");
+    });
+
+    it("should return 409 TICKET_WRONG_EVENT for a ticket to another event", async () => {
+      const otherEvent = (await insertEvent(pool, admin.id, { capacity: 20 })).id;
+      const code = await codeOf(await book("book", otherEvent));
+      expectError(await scan(code), 409, "TICKET_WRONG_EVENT");
+    });
+
+    it("should return 409 TICKET_NOT_VALID for a cancelled booking", async () => {
+      const bookingId = await book();
+      const code = await codeOf(bookingId);
+      await request(app).post(`/api/bookings/${bookingId}/cancel`).set(bearer(user.token));
+      expectError(await scan(code), 409, "TICKET_NOT_VALID");
+    });
+
+    it("should return 403 for a non-admin", async () => {
+      const code = await codeOf(await book());
+      expectError(await scan(code, eventId, user.token), 403, "FORBIDDEN");
+    });
+
+    it("should return 400 for a missing code", async () => {
+      const res = await request(app).post(`/api/events/${eventId}/check-in`).set(bearer(admin.token)).send({});
+      expectError(res, 400, "VALIDATION_FAILED");
+    });
+  });
+
+  it("should not let a checked-in booking be cancelled", async () => {
+    const bookingId = await book();
+    await scan(await codeOf(bookingId));
+    expectError(await request(app).post(`/api/bookings/${bookingId}/cancel`).set(bearer(user.token)), 409, "BOOKING_CHECKED_IN");
+  });
+});
