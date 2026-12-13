@@ -8,11 +8,14 @@ export const contentType = "image/png";
 
 /**
  * White ground, a soft sun-yellow glow, the wordmark in Relieve. Relieve is a
- * personal-use font kept out of git; without the file the card falls back to the
- * default face rather than failing the build.
+ * personal-use font kept out of git, so deploys fall back to Geist Bold (OFL,
+ * installed with the geist package). Satori needs at least one font to lay out text.
  */
 export default async function OpenGraphImage() {
   const relieve = await readFile(join(process.cwd(), "public/fonts/relieve.ttf")).catch(() => undefined);
+  const font = relieve
+    ? { name: "Relieve", data: relieve }
+    : { name: "Geist", data: await readFile(join(process.cwd(), "node_modules/geist/dist/fonts/geist-sans/Geist-Bold.ttf")) };
 
   return new ImageResponse(
     (
@@ -30,9 +33,9 @@ export default async function OpenGraphImage() {
           color: "#111111",
         }}
       >
-        <div style={{ fontSize: 260, lineHeight: 1, fontFamily: relieve ? "Relieve" : "serif" }}>Kata</div>
+        <div style={{ fontSize: 260, lineHeight: 1, fontFamily: font.name, letterSpacing: relieve ? 0 : -12 }}>Kata</div>
       </div>
     ),
-    { ...size, fonts: relieve ? [{ name: "Relieve", data: relieve, style: "normal", weight: 400 }] : [] },
+    { ...size, fonts: [{ ...font, style: "normal", weight: relieve ? 400 : 700 }] },
   );
 }

@@ -51,5 +51,3 @@ playwright-report/
 .env.*
 !.env.example
 
-# Relieve is a personal-use demo font: keep it out of the public repo.
-apps/web/public/fonts/relieve.*
