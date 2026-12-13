@@ -119,7 +119,7 @@ rest of the app works.
 ## Tests
 
 ```sh
-pnpm test            # unit + integration, 357 tests (Docker needed for Testcontainers)
+pnpm test            # unit + integration, 368 tests (Docker needed for Testcontainers)
 pnpm test:e2e        # Playwright, desktop + Pixel 7; start the stack first
 ```
 
