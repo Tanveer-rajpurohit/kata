@@ -1,3 +1,4 @@
+import { ServiceWorker } from "../components/service-worker";
 import { THEME_BOOT_SCRIPT } from "../lib/theme-boot";
 import "@repo/ui/styles.css";
 import "./globals.css";
@@ -32,6 +33,8 @@ export const metadata: Metadata = {
   openGraph: { type: "website", siteName: SITE_NAME, locale: "en_IN", url: "/" },
   twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false },
+  appleWebApp: { capable: true, title: SITE_NAME, statusBarStyle: "default" },
+  icons: { apple: "/apple-touch-icon.png" },
 };
 
 // viewport-fit=cover lets the start screen paint under the notch; safe-area insets pad the content.
@@ -48,6 +51,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
       </head>
       <body>
+        <ServiceWorker />
         <QueryProvider>
           <SmoothScroll>{children}</SmoothScroll>
         </QueryProvider>
