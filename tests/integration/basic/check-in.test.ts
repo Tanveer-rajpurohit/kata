@@ -173,4 +173,34 @@ describe("tickets and check-in", () => {
     await scan(await codeOf(bookingId));
     expectError(await request(app).post(`/api/bookings/${bookingId}/cancel`).set(bearer(user.token)), 409, "BOOKING_CHECKED_IN");
   });
+
+  describe("GET /api/events/:id/check-ins", () => {
+    const entries = (forEvent = eventId, token = admin.token) =>
+      request(app).get(`/api/events/${forEvent}/check-ins`).set(bearer(token));
+
+    it("should list who was admitted, how many people and when, newest first", async () => {
+      const first = await book();
+      const second = await book();
+      await scan(await codeOf(first));
+      await scan(await codeOf(second));
+
+      const res = await entries();
+
+      expect(res.status).toBe(200);
+      expect(res.body.items.map((e: { ref: string }) => e.ref)).toEqual([second.slice(-8).toUpperCase(), first.slice(-8).toUpperCase()]);
+      expect(res.body.items[0]).toMatchObject({ holderName: "Test User", tickets: 3 });
+      expect(typeof res.body.items[0].checkedInAt).toBe("string");
+      expect(res.body.admittedPeople).toBe(6);
+    });
+
+    it("should leave out bookings nobody has scanned yet", async () => {
+      await book();
+      const res = await entries();
+      expect({ items: res.body.items, admittedPeople: res.body.admittedPeople }).toEqual({ items: [], admittedPeople: 0 });
+    });
+
+    it("should be for admins only", async () => {
+      expectError(await entries(eventId, user.token), 403, "FORBIDDEN");
+    });
+  });
 });
