@@ -27,6 +27,18 @@ export class TicketRepository {
     return rows[0];
   }
 
+  /**
+   * Booking id for the 8-character Ref printed under the QR, within one event.
+   * Two bookings sharing a Ref in the same event (about 1 in 4 billion) resolve to none.
+   */
+  async findIdByRef(eventId: string, ref: string): Promise<string | undefined> {
+    const { rows } = await this.db.query<{ id: string }>(
+      `SELECT id FROM bookings WHERE event_id = $1 AND right(id::text, 8) = $2 LIMIT 2`,
+      [eventId, ref.toLowerCase()],
+    );
+    return rows.length === 1 ? rows[0]!.id : undefined;
+  }
+
   async findOwned(bookingId: string, userId: string): Promise<TicketRow | undefined> {
     const { rows } = await this.db.query<TicketRow>(
       `SELECT ${TICKET_COLUMNS} FROM bookings b JOIN users u ON u.id = b.user_id WHERE b.id = $1 AND b.user_id = $2`,

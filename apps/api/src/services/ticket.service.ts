@@ -54,11 +54,16 @@ export class TicketService {
    * UPDATE under the row lock makes exactly one of them the first scan.
    */
   checkIn(eventId: string, code: string, adminId: string): Promise<CheckIn> {
-    const bookingId = verifyTicketCode(code, this.deps.secret);
-    if (!bookingId) return Promise.reject(ticketNotFound());
+    const typedRef = BOOKING_REF.test(code) ? code : undefined;
+    const signedId = typedRef ? undefined : verifyTicketCode(code, this.deps.secret);
+    if (!typedRef && !signedId) return Promise.reject(ticketNotFound());
 
     return withTransaction(this.deps.pool, async (client) => {
       const tickets = new TicketRepository(client);
+      // The QR carries an HMAC; the typed Ref doesn't, so it only resolves inside the
+      // event being scanned, by an admin standing in front of the guest.
+      const bookingId = signedId ?? (await tickets.findIdByRef(eventId, typedRef!));
+      if (!bookingId) throw ticketNotFound();
       const scanned = await tickets.recordScan(bookingId, eventId, adminId, this.deps.clock.now());
       if (scanned) {
         await appendEvent(client, {
@@ -78,6 +83,9 @@ export class TicketService {
     });
   }
 }
+
+/** The Ref printed under the QR: the last 8 hex characters of the booking id. */
+const BOOKING_REF = /^[0-9a-f]{8}$/i;
 
 const toCheckIn = (row: TicketRow): CheckIn => ({
   bookingId: row.bookingId,

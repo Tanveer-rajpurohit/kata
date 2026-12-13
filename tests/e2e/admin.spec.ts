@@ -71,13 +71,14 @@ test.describe("admin", () => {
 
     await loginAdmin(page);
     await (await adminRow(page, name)).getByRole("link", { name: "Scan" }).click();
-    const input = page.getByLabel("Or type the ticket code");
+    const input = page.getByLabel("Or type the Ref from the ticket");
     await input.fill(code);
     await page.getByRole("button", { name: "Check" }).click();
     await expect(page.getByText("Let them in")).toBeVisible();
     await expect(page.getByText("E2E User · admits 2")).toBeVisible();
 
-    await input.fill(code);
+    // Second scan by the Ref printed under the QR, as door staff would type it.
+    await input.fill(href!.split("/").pop()!.slice(-8).toUpperCase());
     await page.getByRole("button", { name: "Check" }).click();
     await expect(page.getByText("Re-entry")).toBeVisible();
     await expect(page.getByText(/Scanned before · scan 2/)).toBeVisible();

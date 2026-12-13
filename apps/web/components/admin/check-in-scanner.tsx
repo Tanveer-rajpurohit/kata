@@ -131,9 +131,9 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
               </p>
               <p className="max-w-[36ch] text-sm text-paper/80">
                 {camera === "unsupported"
-                  ? "Use Chrome on Android or a recent Safari, or type the code printed under the QR."
+                  ? "Use Chrome on Android or a recent Safari, or type the Ref printed under the QR."
                   : camera === "denied"
-                    ? "Allow camera access in the browser settings, or type the code below."
+                    ? "Allow camera access in the browser settings, or type the Ref from the ticket below."
                     : "Point the camera at the QR on the guest's phone or printout."}
               </p>
               {(camera === "off" || camera === "denied") && (
@@ -158,17 +158,17 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
             setManual("");
           }}
         >
-          <label htmlFor="ticket-code" className="text-sm font-semibold">Or type the ticket code</label>
+          <label htmlFor="ticket-code" className="text-sm font-semibold">Or type the Ref from the ticket</label>
           <div className="flex gap-2">
             <input
               id="ticket-code"
               value={manual}
               onChange={(e) => setManual(e.target.value)}
-              placeholder="KATA1.…"
+              placeholder="e.g. 7F3A9C21"
               autoComplete="off"
-              autoCapitalize="off"
+              autoCapitalize="characters"
               spellCheck={false}
-              className="field min-w-0 flex-1 font-mono text-sm"
+              className="field min-w-0 flex-1 font-mono uppercase tracking-[0.12em]"
             />
             <button type="submit" disabled={checkIn.isPending} aria-busy={checkIn.isPending} className="btn btn-primary">
               {checkIn.isPending ? "Checking" : "Check"}
