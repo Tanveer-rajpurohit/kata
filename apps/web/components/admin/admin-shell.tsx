@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeToggle } from "../theme-toggle";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogOutButton } from "../profile-form";
@@ -42,6 +43,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </ul>
           <div className="ml-auto flex items-center gap-2">
             <Link href="/" className="btn hidden min-h-10 px-4 text-sm hover:bg-surface sm:inline-flex">View site</Link>
+            <ThemeToggle />
             <LogOutButton className="btn btn-secondary min-h-10 px-4 text-sm" />
           </div>
         </nav>

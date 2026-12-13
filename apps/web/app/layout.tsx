@@ -1,3 +1,4 @@
+import { THEME_BOOT_SCRIPT } from "../lib/theme-boot";
 import "@repo/ui/styles.css";
 import "./globals.css";
 import type { Metadata, Viewport } from "next";
@@ -41,7 +42,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   // so the wordmark paints in Relieve instead of flashing the fallback.
   preload("/fonts/relieve.ttf", { as: "font", type: "font/ttf", crossOrigin: "anonymous" });
   return (
-    <html lang="en" className={`${figtree.variable} ${funnel.variable} ${dmSerif.variable}`}>
+    // suppressHydrationWarning: the boot script adds "dark" to <html> before React hydrates.
+    <html lang="en" className={`${figtree.variable} ${funnel.variable} ${dmSerif.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body>
         <QueryProvider>
           <SmoothScroll>{children}</SmoothScroll>

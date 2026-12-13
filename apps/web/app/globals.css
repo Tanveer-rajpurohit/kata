@@ -33,6 +33,7 @@
   --color-danger: var(--color-clay);
   /* the bright mark that sits on an action-coloured band (wordmark on the jet band) */
   --color-mark: var(--color-sun);
+  --color-mark-soft: #f8efae80;
 
   --font-display: var(--font-funnel), ui-sans-serif, sans-serif;
   --font-sans: var(--font-figtree), ui-sans-serif, sans-serif;
@@ -190,52 +191,37 @@ p { text-wrap: pretty; }
   .btn-primary:hover:not(:disabled) { background: var(--color-action-hover); }
   .btn-secondary { background: var(--color-paper); color: var(--color-jet); border: 1px solid var(--color-jet); }
   .btn-secondary:hover:not(:disabled) { background: var(--color-mist); }
+  /* Quiet row actions: no fill, a border appears on hover. */
+  .btn-ghost { border: 1px solid transparent; }
+  .btn-ghost:hover:not(:disabled) { border-color: var(--color-sage); background: var(--color-ground); }
   .btn-danger { background: var(--color-clay); color: var(--color-paper); }
   .btn-danger:hover:not(:disabled) { background: #7f2f17; }
 
   .chip {
     min-height: 44px; padding: 0 16px; border-radius: var(--radius-sm);
-    background: var(--color-mist); font-size: 14px; font-weight: 500;
-    transition: background-color 140ms var(--ease-out-expo);
+    background: var(--color-ground); border: 1px solid var(--color-sage);
+    font-size: 14px; font-weight: 500;
+    transition: background-color 140ms var(--ease-out-expo), border-color 140ms var(--ease-out-expo), color 140ms var(--ease-out-expo);
   }
-  .chip:hover { background: var(--color-sage); }
-  .chip[aria-pressed="true"] { background: var(--color-jet); color: var(--color-paper); }
+  .chip:hover { border-color: var(--color-text); }
+  .chip[aria-pressed="true"] { background: var(--color-action); border-color: var(--color-action); color: var(--color-on-action); }
 
   .field {
     min-height: 48px; padding: 0 16px; border-radius: var(--radius-sm);
-    background: var(--color-mist); border: 1px solid transparent;
+    background: var(--color-ground); border: 1px solid var(--color-sage);
     font-weight: 400; font-size: 16px; caret-color: var(--color-jet);
   }
   .field::placeholder { color: var(--color-moss); }
   .field { transition: background-color 140ms var(--ease-out-expo), border-color 140ms var(--ease-out-expo); }
-  .field:hover { border-color: var(--color-sage); }
+  .field:hover { border-color: var(--color-stone); }
   /* Focus = the field itself changes (white fill, ink border), no outer ring: the
      global outline doubled up with the border and looked like two boxes. */
   .field:focus-visible {
     outline: none;
-    background: var(--color-paper);
-    border-color: var(--color-jet);
+    border-color: var(--color-text);
+    box-shadow: 0 0 0 3px var(--color-mark-soft);
   }
 
-  /* Native <select> kept for a11y and mobile pickers, restyled to match .field.
-     appearance: base-select (Chrome 135+) also themes the open option list. */
-  .select {
-    appearance: none; padding-right: 40px; cursor: pointer;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23111111' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat; background-position: right 16px center;
-  }
-  @supports (appearance: base-select) {
-    .select, .select::picker(select) { appearance: base-select; }
-    .select::picker-icon { display: none; }
-    .select::picker(select) {
-      margin-top: 4px; padding: 4px; border: 1px solid var(--color-line);
-      border-radius: var(--radius-sm); background: var(--color-paper); box-shadow: var(--shadow-ticket);
-    }
-    .select option { padding: 8px 12px; border-radius: 4px; }
-    .select option:hover, .select option:focus-visible { background: var(--color-surface); outline: none; }
-    .select option:checked { font-weight: 600; }
-    .select option::checkmark { display: none; }
-  }
 }
 
 /* Relieve: logo wordmark only (DESIGN.md §10). Demo font, personal use only, so the
@@ -250,3 +236,47 @@ p { text-wrap: pretty; }
 @theme {
   --font-logo: "Relieve", var(--font-dm-serif), ui-serif, serif;
 }
+
+/* Dark theme: same token names, darker primitives, so every component follows.
+   Ink on #111113: #f4f4f0 is 17.6:1, moss #a8a8a2 is about 7.9:1 (WCAG AA body is 4.5:1). */
+html.dark {
+  color-scheme: dark;
+  --color-paper: #111113;
+  --color-mist: #1c1c1f;
+  --color-sage: #34343a;
+  --color-stone: #7d7d78;
+  --color-moss: #a8a8a2;
+  --color-jet: #f4f4f0;
+  --color-jet-hover: #d6d6d1;
+  --color-ink: #f4f4f0;
+  --color-clay: #ef8a6a;
+  --color-mark-soft: #f8efae33;
+  --shadow-ticket: 0 0 0 1px #ffffff14, 0 16px 32px -16px #000000b3;
+}
+/* Sun-yellow surfaces keep dark ink in both themes, or text turns light on yellow. */
+html.dark :is(.bg-highlight, .bg-sun, .bg-mark) {
+  --color-jet: #111111;
+  --color-ink: #111111;
+  --color-text: #111111;
+  --color-text-muted: #3b3b38;
+  --color-paper: #ffffff;
+  color: #111111;
+}
+html.dark ::selection { color: #111111; }
+/* Photos and the QR stay photos: no inversion, just a touch less glare. */
+html.dark img:not([src$=".svg"]) { filter: brightness(0.92); }
+
+/* Theme toggle: sun to moon. */
+.theme-toggle__rays { transform-origin: 12px 12px; transition: transform 320ms var(--ease-out-expo), opacity 200ms ease; }
+.theme-toggle__disc { transform-origin: 12px 12px; transition: transform 320ms var(--ease-out-expo); }
+.theme-toggle__cut { transition: transform 320ms var(--ease-out-expo); }
+.theme-toggle[data-dark="true"] .theme-toggle__rays { transform: rotate(90deg) scale(0.4); opacity: 0; }
+.theme-toggle[data-dark="true"] .theme-toggle__disc { transform: scale(1.5); }
+.theme-toggle[data-dark="true"] .theme-toggle__cut { transform: translate(-7px, 5px); }
+@media (prefers-reduced-motion: reduce) {
+  .theme-toggle__rays, .theme-toggle__disc, .theme-toggle__cut { transition: none; }
+}
+
+/* Swipeable chip rows: scroll by touch or trackpad, no bar under them. */
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }

@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeToggle } from "./theme-toggle";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "../lib/api/hooks";
@@ -43,6 +44,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Wordmark />
           </Link>
 
+          <div className="flex items-center gap-2">
           {user ? (
             <>
               <span className="sr-only">Signed in as {user.email}</span>
@@ -72,6 +74,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           ) : (
             <Link href="/login" className="btn btn-primary hidden min-h-10 px-5 text-sm lg:inline-flex">Log in</Link>
           )}
+            {/* Desktop only; on phones the choice lives in Profile. */}
+            <div className="hidden lg:block">
+              <ThemeToggle />
+            </div>
+          </div>
         </nav>
       </header>
 

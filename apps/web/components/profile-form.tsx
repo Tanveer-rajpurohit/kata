@@ -1,5 +1,6 @@
 "use client";
 
+import { ThemeSetting } from "./theme-toggle";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForgotPassword, useLogout, useMyBookings, useSession } from "../lib/api/hooks";
@@ -69,6 +70,11 @@ function Profile({ user, bookings, isLoading }: { user: User; bookings: MyBookin
             </div>
           ))}
         </dl>
+      </section>
+
+      {/* Phones have no header toggle, so the theme choice lives here. */}
+      <section className="border-t border-line pt-16 lg:hidden">
+        <ThemeSetting />
       </section>
 
       <section aria-labelledby="security" className="grid gap-8 border-t border-line pt-16 lg:grid-cols-[1fr_2fr]">
