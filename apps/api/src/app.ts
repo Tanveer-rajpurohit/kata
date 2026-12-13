@@ -13,6 +13,7 @@ import { createAuthRouter } from "./routes/auth.routes.js";
 import { AuthService } from "./services/auth.service.js";
 import { type Clock, systemClock } from "./lib/clock.js";
 import { errorHandler, notFoundHandler } from "./middlewares/error.middleware.js";
+import { createMaintenanceRouter } from "./routes/maintenance.routes.js";
 import { createHealthRouter, type ReadinessChecks } from "./routes/health.routes.js";
 import { requestId } from "./middlewares/request-id.middleware.js";
 import { logger } from "./lib/logger.js";
@@ -74,6 +75,7 @@ export function createApp(deps: AppDeps): Express {
       requireAdmin: requireRole("ADMIN"),
     }),
   );
+  if (config.CRON_SECRET) app.use(createMaintenanceRouter({ pool, clock, cronSecret: config.CRON_SECRET }));
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;

@@ -29,6 +29,8 @@ const configSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   // Where browsers load photos from: the bucket URL or a CDN in front of it.
   S3_PUBLIC_URL: z.url().optional(),
+  // Unset: no maintenance route (the long-lived server sweeps on a timer instead).
+  CRON_SECRET: z.string().min(16).optional(),
   // All optional: without SMTP_HOST reset links go to the dev log mailer.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().default(587),
