@@ -106,9 +106,11 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
     verifyRef.current = verify;
   });
 
-  // Camera loop: runs only while the camera is on; stops the stream on unmount.
+  // One stream for the whole starting -> on stretch. Keyed on this boolean, not on `camera`:
+  // re-running on "starting" -> "on" would run the cleanup and stop the stream it just opened.
+  const isCameraWanted = camera === "starting" || camera === "on";
   useEffect(() => {
-    if (camera !== "starting") return;
+    if (!isCameraWanted) return;
     let stream: MediaStream | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
     let isCancelled = false;
@@ -141,7 +143,7 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
       clearInterval(timer);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [camera]);
+  }, [isCameraWanted]);
 
   // Only a missing camera API (old browser, or a page not served over https) is unsupported:
   // QR reading itself always works, natively or through jsQR.
@@ -158,7 +160,7 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
     <div className="grid gap-8 lg:grid-cols-[1.1fr_1fr]">
       <div className="flex flex-col gap-6">
         <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-jet">
-          <video ref={videoRef} muted playsInline className={`size-full object-cover ${camera === "on" ? "" : "hidden"}`} />
+          <video ref={videoRef} muted playsInline className={`size-full object-cover ${camera === "on" ? "" : "invisible"}`} />
           {camera === "on" ? (
             <div aria-hidden className="pointer-events-none absolute inset-[18%] rounded-md border-2 border-sun" />
           ) : (
