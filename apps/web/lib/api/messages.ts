@@ -30,7 +30,7 @@ const COPY: Partial<Record<ApiErrorCode, string>> = {
   BOOKING_NOT_FOUND: "We couldn't find that booking.",
   TICKET_NOT_AVAILABLE: "Confirm the booking first. Held seats don't have a ticket yet.",
   UNSUPPORTED_IMAGE: "Use a JPEG, PNG or WebP photo.",
-  STORAGE_UNAVAILABLE: "Photo uploads aren't set up on this server yet.",
+  STORAGE_UNAVAILABLE: "Photos can't be uploaded right now. Save the event without one and add it later.",
   PAYLOAD_TOO_LARGE: "That file is too big. Photos can be up to 5 MB.",
   DB_UNAVAILABLE: "Kata is busy right now. Try again in a moment.",
 };

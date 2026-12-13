@@ -92,7 +92,7 @@ export function EventForm({ event }: { event?: Event }) {
         router.push("/admin/events");
       }}
     >
-      <Field label="Event code" name="eventCode" defaultValue={event?.eventCode} error={fieldError(errors, "eventCode")} hint="Unique, shown on tickets. KT-101" autoComplete="off" />
+      <Field label="Event code" name="eventCode" defaultValue={event?.eventCode} error={fieldError(errors, "eventCode")} hint="A short code for this event, like KT-101. Each event needs its own." autoComplete="off" />
       <Field label="Name" name="name" defaultValue={event?.name} error={fieldError(errors, "name")} autoComplete="off" />
       <Field label="Venue" name="venue" defaultValue={event?.venue} error={fieldError(errors, "venue")} autoComplete="off" />
       <Select label="Category" name="category" value={category} options={CATEGORY_OPTIONS} onChange={setCategory} />
