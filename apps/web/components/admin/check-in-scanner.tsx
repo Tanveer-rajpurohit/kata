@@ -8,7 +8,7 @@ import { formatTime } from "../../lib/format";
 
 // Same QR seen again within this window is the camera re-reading it, not a new scan.
 const SAME_CODE_COOLDOWN_MS = 3000;
-const SCAN_INTERVAL_MS = 250;
+const SCAN_INTERVAL_MS = 300;
 const RECENT_LIMIT = 8;
 
 type ScanError = Extract<ApiErrorCode, "TICKET_NOT_FOUND" | "TICKET_WRONG_EVENT" | "TICKET_NOT_VALID">;
@@ -34,8 +34,8 @@ interface BarcodeDetectorLike {
 type BarcodeDetectorCtor = new (options: { formats: string[] }) => BarcodeDetectorLike;
 const barcodeDetector = () => (globalThis as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
 
-// jsQR decodes a downscaled frame: 640px wide is plenty for a phone-held QR and keeps each pass short.
-const FALLBACK_FRAME_WIDTH = 640;
+// jsQR runs on the main thread: a 480px frame keeps each pass short enough not to stutter the video.
+const FALLBACK_FRAME_WIDTH = 480;
 
 type QrReader = (video: HTMLVideoElement) => Promise<string | undefined>;
 
