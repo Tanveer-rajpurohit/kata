@@ -4,6 +4,9 @@ A ticket booking system built test-first for the Incubyte TDD kata. People brows
 concerts, talks, matches and plays, book seats or hold them for five minutes, and get
 a QR ticket. Organisers run events from an admin area and scan tickets at the door.
 
+**Live:** web https://kata-bay.vercel.app · API https://kata-api-black.vercel.app
+(`/health`, `/ready`, `/api/events`).
+
 ![Home page on desktop](docs/screenshots/hero-desktop.png)
 
 <p>
@@ -16,8 +19,10 @@ a QR ticket. Organisers run events from an admin area and scan tickets at the do
 
 **Members**
 
-- Sign up, log in, reset a forgotten password. The session lives in memory and is
-  restored from an HttpOnly refresh cookie.
+- Sign up, log in, reset a forgotten password. The access token lives in memory only;
+  after a reload or reopening the app, the session comes back from an HttpOnly refresh
+  cookie (7 days, rotated on every use). Every request waits for that one restore, so
+  the first call after a reload is never sent logged out.
 - Browse and search events by name, venue or category; filter by date, sort by price.
 - Book up to 10 tickets per event, or **hold** seats for five minutes while deciding.
   A held seat can't be taken by anyone else; the hold confirms, gets released, or
@@ -34,6 +39,8 @@ a QR ticket. Organisers run events from an admin area and scan tickets at the do
   plus search across every event.
 - Create, edit and delete events; add seats to a running event.
 - Event photos uploaded to object storage (MinIO locally, AWS S3 in production).
+- On phones the event list is one card per event, with a bottom bar for Events and
+  Scan tickets.
 
 ![Admin dashboard](docs/screenshots/admin-dashboard.png)
 
@@ -41,14 +48,19 @@ a QR ticket. Organisers run events from an admin area and scan tickets at the do
 
 Not in the brief. Each confirmed booking gets a signed QR code (HMAC, so it can't be
 forged or edited). At the door the admin scans it with the phone camera or types the
-code:
+Ref printed under it. The camera works in every browser: Android Chrome and recent
+Safari read the QR natively (`BarcodeDetector`), everything else (Chrome on Windows,
+older iPhones) through `jsQR`, loaded only on the scan page. A blocked camera gets
+steps to allow it and a Try again button.
 
 - **Let them in**: valid ticket, shows the holder's name and how many it admits.
 - **Re-entry**: scanned before; still allowed, but flagged with the scan count so
   staff can spot a shared screenshot.
 - **Not a Kata ticket / wrong event / cancelled**: refused with the reason.
 
-The admitted counter and recent scans update live.
+The admitted counter and recent scans update live. Each event also has an **entry
+log**: everyone let in, with the booking Ref, how many people that booking admitted and
+when, plus the total of people inside (`GET /api/events/:id/check-ins`, admin only).
 
 ![Door scanner admitting a ticket](docs/screenshots/admin-scan-admit.png)
 
@@ -59,6 +71,11 @@ The admitted counter and recent scans update live.
   tap or a retry never books twice.
 - **Rate limits** in Redis on sign-up, login, refresh, password reset and booking.
 - **Phone layout** with a bottom tab bar and a welcome screen on first visit.
+- **Dark mode**, installable app (manifest, service worker, offline page).
+- **SEO and answer engines**: per-event metadata and Open Graph image, schema.org
+  `Event` JSON-LD, `sitemap.xml`, `robots.txt`, and an `llms.txt` summary for AI agents.
+- **Deployed on Vercel Hobby** (API as one bundled function in Singapore next to the
+  Neon database) with a daily cron that sweeps expired holds and purges stale rows.
 
 ## Stack
 
@@ -120,6 +137,7 @@ tests, then a `feat(...)` or `fix(...)` commit that makes them pass.
 
 | Doc | What it covers |
 |---|---|
+| [Security](docs/SECURITY.md) | Every protection, where it lives in the code, and the test that proves it |
 | [API reference](docs/API.md) | Every endpoint, auth, errors, rate limits, health routes |
 | [Web app](docs/FRONTEND.md) | Structure, API proxy, dark mode, installable app, env |
 | [Architecture](docs/ARCHITECTURE.md) | Design notes: data model, holds, overselling, caching |
@@ -143,6 +161,10 @@ programmer. How I used it:
   and unreachable admin events).
 - **Review.** It ran a security review of the diff and `pnpm audit`; I chose which
   findings to fix.
+- **Deploy and debugging.** It moved the API onto Vercel (esbuild bundle, region next
+  to the database, cron route), and traced production bugs from logs: a font missing
+  from git, a scanner that never asked for the camera outside Chrome on Android, and a
+  refresh refused because of an origin mismatch.
 - **Where it needed correction.** Picking dependencies without asking, timing issues
   in e2e tests, and copy that sounded generated. Business rules (the 5-hour cutoff,
   re-entry at the door) were my calls.

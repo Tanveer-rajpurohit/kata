@@ -1,13 +1,21 @@
 # Kata
 
-> Kata sells tickets to concerts, theatre, sports and conferences in India. You can hold seats for five minutes while you decide, then confirm the booking. Prices are in Indian rupees.
+> Kata sells tickets to concerts, theatre, sports and conferences in India. You can hold seats for five minutes while you decide, then confirm the booking. Prices are in Indian rupees. Every confirmed booking comes with a signed QR ticket that is scanned at the door.
 
 ## What you can do
-- Browse upcoming events without an account: / (first 20 events are public)
+- Browse upcoming events without an account: /events (search by name, venue or category; filter by date; sort by price)
 - Open an event to see date, venue, price and seats left: /events/{id}
 - Book up to 10 tickets per event, or hold seats for 5 minutes first
-- Cancel a confirmed booking up to 5 hours before the event starts, from My tickets (not after it has been scanned at the door)
+- See your bookings and QR tickets: /bookings (needs an account)
+- Cancel a confirmed booking up to 5 hours before the event starts (not after it has been scanned at the door)
+
+## For organisers
+- Admins create, edit and delete events, add seats and upload a photo per event.
+- At the door they scan the QR ticket with a phone or laptop camera, or type the 8-character Ref printed under it. Re-entry is allowed but flagged.
+- Each event has an entry log: who came in, how many people each booking admitted, and when.
 
 ## Good to know
 - A hold keeps seats for exactly five minutes. Nobody else can book them in that time. If it is not confirmed, the seats go back on sale.
+- Seats cannot be oversold: the database takes them in one conditional update.
 - Each event page carries schema.org Event data with start date, place, price and availability.
+- Source and design notes: https://github.com/Tanveer-rajpurohit/kata

@@ -323,7 +323,7 @@ Future step (not built): a relay that reads the log and publishes to a message b
 
 - Passwords hashed with bcrypt (cost 12). Login returns the same error for unknown email and wrong password.
 - JWT (HS256, 1 hour expiry, secret from env, at least 32 bytes) on protected routes; role check middleware for admin routes. The JWT carries `sub` and `role`; the role is re-read from the database for admin routes so a demoted admin loses access straight away.
-- The token is sent as a `Bearer` header and kept in memory plus `sessionStorage` on the client (no cookie, so no CSRF surface). XSS is the remaining risk, so no `dangerouslySetInnerHTML` and a strict CSP on the SPA host.
+- The access token is sent as a `Bearer` header and kept in memory only. The refresh token is an HttpOnly, `SameSite=Strict` cookie scoped to `/api/auth`, rotated on every use; refresh and logout also check `Origin` against `APP_URL`. Full list: [SECURITY.md](SECURITY.md).
 - Rate limiting: login and register 5 per minute per IP; hold and book 20 per minute per user; everything else 120 per minute per user. Over the limit returns 429 with `Retry-After`.
 - Input validated at the edge with zod; unknown fields rejected; page size capped at 50.
 - `helmet` headers, CORS allowlist from env, request body limit 10 KB.
