@@ -6,7 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { useCreateEvent, useUpdateEvent, useUploadEventImage } from "../../lib/api/hooks";
 import { errorMessage } from "../../lib/api/messages";
 import { fieldError, LIMITS, parseCreateEvent, parseEventImage, parseUpdateEvent } from "../../lib/api/schemas";
-import { type CreateEventRequest, EVENT_CATEGORIES, type Event, type FieldError, isFieldErrors, type UpdateEventRequest } from "../../lib/api/types";
+import { type CreateEventRequest, EVENT_CATEGORIES, type Event, type EventCategory, type FieldError, isFieldErrors, type UpdateEventRequest } from "../../lib/api/types";
+import { Select } from "../ui/select";
 import { CATEGORY_LABEL } from "../../lib/categories";
 import { eventPhoto } from "../../lib/event-photo";
 import { Field } from "../auth/field";
@@ -21,6 +22,8 @@ const toLocalInput = (iso: string) => {
 // API field names -> form field names, so server errors land under the right input.
 const SERVER_FIELD: Record<string, string> = { ticketPricePaise: "price" };
 
+const CATEGORY_OPTIONS = EVENT_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }));
+
 export function EventForm({ event }: { event?: Event }) {
   const router = useRouter();
   const notify = useToast();
@@ -28,6 +31,7 @@ export function EventForm({ event }: { event?: Event }) {
   const update = useUpdateEvent();
   const upload = useUploadEventImage();
   const [errors, setErrors] = useState<FieldError[]>([]);
+  const [category, setCategory] = useState<EventCategory>(event?.category ?? "concert");
   const [formError, setFormError] = useState<string>();
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
@@ -91,14 +95,7 @@ export function EventForm({ event }: { event?: Event }) {
       <Field label="Event code" name="eventCode" defaultValue={event?.eventCode} error={fieldError(errors, "eventCode")} hint="Unique, shown on tickets. KT-101" autoComplete="off" />
       <Field label="Name" name="name" defaultValue={event?.name} error={fieldError(errors, "name")} autoComplete="off" />
       <Field label="Venue" name="venue" defaultValue={event?.venue} error={fieldError(errors, "venue")} autoComplete="off" />
-      <label className="flex flex-col gap-2 text-sm font-semibold">
-        Category
-        <select name="category" defaultValue={event?.category ?? "concert"} className="field select font-normal">
-          {EVENT_CATEGORIES.map((c) => (
-            <option key={c} value={c}>{CATEGORY_LABEL[c]}</option>
-          ))}
-        </select>
-      </label>
+      <Select label="Category" name="category" value={category} options={CATEGORY_OPTIONS} onChange={setCategory} />
       <Field label="Starts at" name="startsAt" type="datetime-local" defaultValue={event ? toLocalInput(event.startsAt) : undefined} error={fieldError(errors, "startsAt")} />
       <Field label="Ticket price (₹)" name="price" type="number" inputMode="decimal" min={0} step="0.01" defaultValue={event ? event.ticketPricePaise / 100 : undefined} error={fieldError(errors, "price")} />
       <Field

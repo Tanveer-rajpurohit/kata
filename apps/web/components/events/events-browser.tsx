@@ -9,21 +9,64 @@ import { CATEGORY_LABEL } from "../../lib/categories";
 import { useDebounced } from "../../lib/use-debounced";
 import { useNow } from "../../lib/use-now";
 import { ErrorState } from "../require-session";
+import { Select } from "../ui/select";
 import { EventGrid } from "./event-grid";
 
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 const SEARCH_DEBOUNCE_MS = 300;
-const WHEN = { any: "Any date", week: "Next 7 days", month: "Next 30 days" } as const;
-const SORT = { soonest: "Soonest first", priceLow: "Price, low to high", priceHigh: "Price, high to low" } as const;
-type When = keyof typeof WHEN;
-type Sort = keyof typeof SORT;
-const WHEN_DAYS: Record<Exclude<When, "any">, number> = { week: 7, month: 30 };
+const WHEN = [
+  { value: "any", label: "Any date" },
+  { value: "today", label: "Today" },
+  { value: "weekend", label: "This weekend" },
+  { value: "week", label: "Next 7 days" },
+  { value: "month", label: "Next 30 days" },
+] as const;
+const PRICE = [
+  { value: "any", label: "Any price" },
+  { value: "under500", label: "Under ₹500" },
+  { value: "mid", label: "₹500 to ₹1,500" },
+  { value: "over1500", label: "Over ₹1,500" },
+] as const;
+const SORT = [
+  { value: "soonest", label: "Soonest first" },
+  { value: "priceLow", label: "Cheapest first" },
+  { value: "priceHigh", label: "Most expensive first" },
+  { value: "seats", label: "Most seats left" },
+] as const;
+type When = (typeof WHEN)[number]["value"];
+type Price = (typeof PRICE)[number]["value"];
+type Sort = (typeof SORT)[number]["value"];
+
+/** [from, to) in ms for a date filter, in the visitor's local time. */
+function windowFor(when: Exclude<When, "any">, now: number): [number, number] {
+  const today = new Date(now);
+  today.setHours(0, 0, 0, 0);
+  const start = today.getTime();
+  if (when === "today") return [now, start + DAY_MS];
+  if (when === "weekend") {
+    // Saturday 00:00 to Monday 00:00; already inside the weekend, it starts now.
+    const day = today.getDay(); // 0 Sunday … 6 Saturday
+    const daysToMonday = day === 0 ? 1 : 8 - day;
+    const saturday = start + (daysToMonday - 2) * DAY_MS;
+    return [Math.max(now, saturday), start + daysToMonday * DAY_MS];
+  }
+  return [now, now + (when === "week" ? 7 : 30) * DAY_MS];
+}
+
+const PAISE = 100;
+const priceMatches: Record<Price, (paise: number) => boolean> = {
+  any: () => true,
+  under500: (p) => p < 500 * PAISE,
+  mid: (p) => p >= 500 * PAISE && p <= 1500 * PAISE,
+  over1500: (p) => p > 1500 * PAISE,
+};
 
 const sorters: Record<Sort, (a: Event, b: Event) => number> = {
   soonest: (a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt),
   priceLow: (a, b) => a.ticketPricePaise - b.ticketPricePaise,
   priceHigh: (a, b) => b.ticketPricePaise - a.ticketPricePaise,
+  seats: (a, b) => b.seatsAvailable - a.seatsAvailable,
 };
 
 /**
@@ -39,6 +82,8 @@ export function EventsBrowser({ initialPage }: { initialPage: Page<Event> }) {
   const [category, setCategory] = useState<EventCategory | null>(null);
   const [when, setWhen] = useState<When>("any");
   const [sort, setSort] = useState<Sort>("soonest");
+  const [price, setPrice] = useState<Price>("any");
+  const [isSoldOutHidden, setIsSoldOutHidden] = useState(false);
   const q = useDebounced(query.trim(), SEARCH_DEBOUNCE_MS);
 
   // "/" focuses search, like most catalogue sites; ignored while typing in a field.
@@ -57,25 +102,31 @@ export function EventsBrowser({ initialPage }: { initialPage: Page<Event> }) {
   const hour = now === null ? null : Math.floor(now / HOUR_MS) * HOUR_MS;
   const serverQuery = useMemo(() => {
     if (!user || hour === null) return null;
-    const window = when === "any" ? {} : { from: new Date(hour).toISOString(), to: new Date(hour + WHEN_DAYS[when] * DAY_MS).toISOString() };
+    const range = when === "any" ? null : windowFor(when, hour);
+    const window = range ? { from: new Date(range[0]).toISOString(), to: new Date(range[1]).toISOString() } : {};
     return { ...(q ? { q } : {}), ...(category ? { category } : {}), ...window };
   }, [user, hour, q, category, when]);
   const search = useEventSearch(serverQuery);
 
   const visitorMatches = (e: Event) =>
     (!q || `${e.name} ${e.venue}`.toLowerCase().includes(q.toLowerCase())) &&
-    (when === "any" || now === null || Date.parse(e.startsAt) - now <= WHEN_DAYS[when] * DAY_MS);
+    (when === "any" || now === null || isWithin(Date.parse(e.startsAt), windowFor(when, now)));
   const visitorBase = initialPage.items.filter(visitorMatches);
 
   const isVisitor = status !== "authenticated";
   const source = isVisitor ? visitorBase.filter((e) => !category || e.category === category) : (search.data ?? []);
-  const visible = [...source].sort(sorters[sort]);
+  // Price and sold-out run over what's loaded in both modes; the API has no price filter.
+  const visible = source
+    .filter((e) => priceMatches[price](e.ticketPricePaise) && (!isSoldOutHidden || e.seatsAvailable > 0))
+    .sort(sorters[sort]);
   const isLoading = !isVisitor && search.isLoading;
-  const isFiltered = query.trim() !== "" || category !== null || when !== "any";
+  const isFiltered = query.trim() !== "" || category !== null || when !== "any" || price !== "any" || isSoldOutHidden;
   const clear = () => {
     setQuery("");
     setCategory(null);
     setWhen("any");
+    setPrice("any");
+    setIsSoldOutHidden(false);
   };
 
   return (
@@ -105,8 +156,8 @@ export function EventsBrowser({ initialPage }: { initialPage: Page<Event> }) {
           )}
         </div>
 
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div role="group" aria-label="Category" className="-mx-6 flex gap-2 overflow-x-auto px-6 pb-1 lg:mx-0 lg:px-0 lg:pb-0" data-lenis-prevent-horizontal>
+        <div className="flex flex-col gap-3">
+          <div role="group" aria-label="Category" className="no-scrollbar -mx-6 flex gap-2 overflow-x-auto px-6 lg:mx-0 lg:px-0" data-lenis-prevent-horizontal>
             {[null, ...EVENT_CATEGORIES].map((c) => (
               <button
                 key={c ?? "all"}
@@ -120,18 +171,13 @@ export function EventsBrowser({ initialPage }: { initialPage: Page<Event> }) {
               </button>
             ))}
           </div>
-          <div className="flex gap-2">
-            <label className="flex-1 lg:flex-none">
-              <span className="sr-only">When</span>
-              <select value={when} onChange={(e) => setWhen(e.target.value as When)} className="field select min-h-11 w-full text-sm font-medium lg:w-44">
-                {Object.entries(WHEN).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-              </select>
-            </label>
-            <label className="flex-1 lg:flex-none">
-              <span className="sr-only">Sort</span>
-              <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="field select min-h-11 w-full text-sm font-medium lg:w-52">
-                {Object.entries(SORT).map(([v, label]) => <option key={v} value={v}>{label}</option>)}
-              </select>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-end">
+            <Select label="When" isLabelHidden value={when} options={WHEN} onChange={setWhen} className="sm:w-40" />
+            <Select label="Price" isLabelHidden value={price} options={PRICE} onChange={setPrice} className="sm:w-44" />
+            <Select label="Sort" isLabelHidden value={sort} options={SORT} onChange={setSort} className="sm:w-52" />
+            <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-sm border border-sage px-4 text-sm font-medium has-[:checked]:border-text">
+              <input type="checkbox" checked={isSoldOutHidden} onChange={(e) => setIsSoldOutHidden(e.target.checked)} className="size-4 accent-[var(--color-action)]" />
+              Hide sold out
             </label>
           </div>
         </div>
@@ -181,6 +227,8 @@ export function EventsBrowser({ initialPage }: { initialPage: Page<Event> }) {
     </div>
   );
 }
+
+const isWithin = (t: number, [from, to]: [number, number]) => t >= from && t < to;
 
 export function GridSkeleton({ count = 6 }: { count?: number }) {
   return (

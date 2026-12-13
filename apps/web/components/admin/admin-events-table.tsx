@@ -5,16 +5,39 @@ import { useState } from "react";
 import { useAddSeats, useAdminEvents, useDeleteEvent, useEventSearch } from "../../lib/api/hooks";
 import { errorMessage } from "../../lib/api/messages";
 import { LIMITS, parseAddSeats } from "../../lib/api/schemas";
-import type { Event } from "../../lib/api/types";
+import { EVENT_CATEGORIES, type Event, type EventCategory } from "../../lib/api/types";
 import { formatPaise, formatTime, formatWeekdayDate } from "../../lib/format";
 import { CATEGORY_LABEL } from "../../lib/categories";
 import { useDebounced } from "../../lib/use-debounced";
 import { useToast } from "../toast";
 import { ErrorState } from "../require-session";
 import { Dialog } from "../ui/dialog";
+import { Select } from "../ui/select";
 
 const NEARLY_FULL = 10;
 const SEARCH_DEBOUNCE_MS = 300;
+const DAY_MS = 86_400_000;
+const CATEGORY_OPTIONS = [{ value: "all", label: "All categories" }, ...EVENT_CATEGORIES.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))] as const;
+const WHEN_OPTIONS = [
+  { value: "any", label: "Any date" },
+  { value: "week", label: "Next 7 days" },
+  { value: "month", label: "Next 30 days" },
+] as const;
+const STOCK_OPTIONS = [
+  { value: "all", label: "Any availability" },
+  { value: "selling", label: "On sale" },
+  { value: "nearly", label: "Nearly sold out" },
+  { value: "soldOut", label: "Sold out" },
+] as const;
+type CategoryFilter = EventCategory | "all";
+type WhenFilter = (typeof WHEN_OPTIONS)[number]["value"];
+type StockFilter = (typeof STOCK_OPTIONS)[number]["value"];
+const stockMatches: Record<StockFilter, (e: Event) => boolean> = {
+  all: () => true,
+  selling: (e) => e.seatsAvailable > NEARLY_FULL,
+  nearly: (e) => e.seatsAvailable > 0 && e.seatsAvailable <= NEARLY_FULL,
+  soldOut: (e) => e.seatsAvailable === 0,
+};
 
 type Action = { kind: "seats" | "delete"; event: Event } | null;
 
@@ -25,9 +48,30 @@ export function AdminEventsDashboard() {
   // The list is paginated soonest-first, so search is how an organiser reaches next month's event.
   const [query, setQuery] = useState("");
   const q = useDebounced(query.trim(), SEARCH_DEBOUNCE_MS);
-  const search = useEventSearch(q ? { q } : null);
-  const shown = q ? search : list;
-  const rows = shown.data ?? [];
+  const [category, setCategory] = useState<CategoryFilter>("all");
+  const [when, setWhen] = useState<WhenFilter>("any");
+  const [stock, setStock] = useState<StockFilter>("all");
+  // Window starts at page load, rounded to the hour so the query key stays stable.
+  const [hour] = useState(() => Math.floor(Date.now() / 3_600_000) * 3_600_000);
+  const isServerFiltered = q !== "" || category !== "all" || when !== "any";
+  const search = useEventSearch(
+    isServerFiltered
+      ? {
+          ...(q ? { q } : {}),
+          ...(category !== "all" ? { category } : {}),
+          ...(when !== "any" ? { from: new Date(hour).toISOString(), to: new Date(hour + (when === "week" ? 7 : 30) * DAY_MS).toISOString() } : {}),
+        }
+      : null,
+  );
+  const shown = isServerFiltered ? search : list;
+  const rows = (shown.data ?? []).filter(stockMatches[stock]);
+  const isFiltered = isServerFiltered || stock !== "all";
+  const clearFilters = () => {
+    setQuery("");
+    setCategory("all");
+    setWhen("any");
+    setStock("all");
+  };
   const sold = events.reduce((n, e) => n + e.capacity - e.seatsAvailable, 0);
   const revenue = events.reduce((n, e) => n + (e.capacity - e.seatsAvailable) * e.ticketPricePaise, 0);
   const stats = [
@@ -58,7 +102,7 @@ export function AdminEventsDashboard() {
         ))}
       </dl>
 
-      <div className="relative">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-center">
         <label htmlFor="admin-event-search" className="sr-only">Search events</label>
         <input
           id="admin-event-search"
@@ -69,8 +113,13 @@ export function AdminEventsDashboard() {
           placeholder="Search by name, venue or code"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="field h-12 w-full lg:max-w-md"
+          className="field h-12 w-full lg:max-w-sm"
         />
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:flex">
+          <Select label="Category" isLabelHidden value={category} options={CATEGORY_OPTIONS} onChange={setCategory} className="lg:w-44" />
+          <Select label="When" isLabelHidden value={when} options={WHEN_OPTIONS} onChange={setWhen} className="lg:w-40" />
+          <Select label="Availability" isLabelHidden value={stock} options={STOCK_OPTIONS} onChange={setStock} className="lg:w-48" />
+        </div>
       </div>
 
       {shown.error && !shown.data ? (
@@ -79,10 +128,10 @@ export function AdminEventsDashboard() {
         <div aria-busy className="flex flex-col gap-2">
           {Array.from({ length: 5 }, (_, i) => <div key={i} className="h-16 animate-pulse rounded-sm bg-surface" />)}
         </div>
-      ) : q && rows.length === 0 ? (
-        <div className="flex flex-col items-start gap-4 rounded-md bg-surface p-8">
-          <p className="type-heading">No events match &ldquo;{q}&rdquo;</p>
-          <button type="button" onClick={() => setQuery("")} className="btn btn-secondary">Clear search</button>
+      ) : isFiltered && rows.length === 0 ? (
+        <div className="flex flex-col items-start gap-4 rounded-md border border-sage p-8">
+          <p className="type-heading">{q ? <>No events match &ldquo;{q}&rdquo;</> : "No events match these filters"}</p>
+          <button type="button" onClick={clearFilters} className="btn btn-secondary">Clear filters</button>
         </div>
       ) : rows.length === 0 ? (
         <div className="flex flex-col items-start gap-4 rounded-md bg-surface p-8">
@@ -133,7 +182,7 @@ function AdminEventsTable({ events }: { events: Event[] }) {
           </thead>
           <tbody className="divide-y divide-line">
             {events.map((e) => (
-              <tr key={e.id} className="transition-colors duration-150 hover:bg-surface">
+              <tr key={e.id} className="group">
                 <td className="py-4 pr-4">
                   <Link href={`/admin/events/${e.id}/check-in`} className="block font-semibold hover:underline hover:underline-offset-4">{e.name}</Link>
                   <span className="text-sm text-text-muted">{e.eventCode} · {CATEGORY_LABEL[e.category]}</span>
@@ -144,12 +193,12 @@ function AdminEventsTable({ events }: { events: Event[] }) {
                 <td className="py-4 pr-4 text-right font-semibold tabular-nums">{e.capacity}</td>
                 <td className="py-4">
                   <div className="flex justify-end gap-1">
-                    <Link href={`/admin/events/${e.id}/check-in`} className="btn min-h-10 px-3 text-sm hover:bg-paper">Scan</Link>
-                    <Link href={`/admin/events/${e.id}/edit`} className="btn min-h-10 px-3 text-sm hover:bg-paper">Edit</Link>
-                    <button type="button" onClick={() => { setSeats(10); setAction({ kind: "seats", event: e }); }} className="btn min-h-10 px-3 text-sm hover:bg-paper">
+                    <Link href={`/admin/events/${e.id}/check-in`} className="btn btn-ghost min-h-10 px-3 text-sm">Scan</Link>
+                    <Link href={`/admin/events/${e.id}/edit`} className="btn btn-ghost min-h-10 px-3 text-sm">Edit</Link>
+                    <button type="button" onClick={() => { setSeats(10); setAction({ kind: "seats", event: e }); }} className="btn btn-ghost min-h-10 px-3 text-sm">
                       Add seats
                     </button>
-                    <button type="button" onClick={() => setAction({ kind: "delete", event: e })} className="btn min-h-10 px-3 text-sm text-danger hover:bg-paper">
+                    <button type="button" onClick={() => setAction({ kind: "delete", event: e })} className="btn btn-ghost min-h-10 px-3 text-sm text-danger">
                       Delete
                     </button>
                   </div>
