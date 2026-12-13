@@ -66,6 +66,21 @@ any external uptime monitor at `/health` if you want alerts.
 - `GET <api>/ready` says `ready`.
 - Register, then promote yourself in SQL: `UPDATE users SET role = 'ADMIN' WHERE email = '<you>';`
 
+## When it goes wrong
+
+Each of these happened on the first deploy. All were config, not code.
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Logged out after every reload; `POST /api/auth/refresh` answers `403 Cross-origin request refused` | `APP_URL` on the API is not the web origin | set `APP_URL=https://<web domain>` exactly, redeploy the API |
+| `/ready` reports `redis` | `REDIS_URL` pasted with quotes or a `REDIS_URL=` prefix, or a `redis://` scheme for Upstash | the bare `rediss://default:<token>@<host>:6379` value |
+| Vercel refuses to save `NEXT_PUBLIC_SITE_URL` as a Secret | `NEXT_PUBLIC_*` values are sent to the browser | save it as **Config**; only real secrets are Secret |
+| Sitemap and canonical links point at `localhost` | `NEXT_PUBLIC_SITE_URL` missing, or only set for Preview | set it for **Production** |
+| A variable change has no effect | env is read at build or boot | redeploy after every env change |
+| `/ready` times out on database or Redis | function region far from the data | keep `regions` in both `vercel.json` files next to Neon and Upstash |
+| Build fails with `ERR_PNPM_IGNORED_BUILDS` | pnpm 12 blocks unlisted install scripts | add the package under `allowBuilds` in `pnpm-workspace.yaml` |
+| Function crashes with `ERR_MODULE_NOT_FOUND` for `@repo/db` | Vercel does not compile workspace TypeScript | the API deploys the esbuild bundle (`pnpm build`), not `src/` |
+
 ## Running it as one server instead
 
 `pnpm -C apps/api start` still runs the classic server with the 30 s sweeper, for Docker or

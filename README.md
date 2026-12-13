@@ -92,12 +92,15 @@ Design notes: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), spec:
 
 ## Run it locally
 
+Full walkthrough, troubleshooting and the team workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 Needs Node 22.19+, pnpm and Docker.
 
 ```sh
 pnpm install
 docker compose up -d        # Postgres :5433, Redis :6379, MinIO :9000 (console :9001)
 cp apps/api/.env.example apps/api/.env   # then set JWT_SECRET (32+ bytes)
+cp apps/web/.env.example apps/web/.env.local
 pnpm db:migrate
 pnpm dev                    # API and web
 ```
@@ -137,6 +140,7 @@ tests, then a `feat(...)` or `fix(...)` commit that makes them pass.
 
 | Doc | What it covers |
 |---|---|
+| [Contributing](CONTRIBUTING.md) | Setup from a fresh clone, test-first workflow, checks before a commit |
 | [API app](apps/api/README.md) | Backend layers, entry points, scripts, every env variable |
 | [Web app](apps/web/README.md) | Frontend map, env, checks |
 | [Security](docs/SECURITY.md) | Every protection, where it lives in the code, and the test that proves it |
