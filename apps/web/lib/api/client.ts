@@ -21,7 +21,18 @@ export interface Session {
 }
 
 export const getAccessToken = () => useSessionStore.getState().token;
-export const setSession = (next: Session | null) => useSessionStore.getState().setSession(next);
+const MEMBER_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 30;
+
+/** Tells proxy.ts (which cannot read the /api/auth-scoped refresh cookie) to skip the start screen. Not a credential. */
+function markMember(isMember: boolean) {
+  if (typeof document === "undefined") return;
+  document.cookie = `kata_member=1; path=/; SameSite=Lax; max-age=${isMember ? MEMBER_COOKIE_MAX_AGE_SECONDS : 0}`;
+}
+
+export const setSession = (next: Session | null) => {
+  markMember(next !== null);
+  useSessionStore.getState().setSession(next);
+};
 
 // ---------- requests ----------
 

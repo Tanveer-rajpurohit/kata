@@ -1,8 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server";
 
-/** Set once the start screen has been shown; after that "/" goes straight to the app. */
+/** Set when the start screen has been shown; a session cookie, so each new browser session sees it again. */
 export const WELCOMED_COOKIE = "kata_welcomed";
-const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
+/** Non-secret marker the client sets on sign-in (lib/api/client.ts): members skip the start screen. */
+export const MEMBER_COOKIE = "kata_member";
 const MOBILE_UA = /Mobi|Android|iPhone|iPad/i;
 // Googlebot crawls with a phone UA: redirecting it to /welcome would hide "/" from search.
 const CRAWLER_UA = /bot|crawl|spider|slurp|facebookexternalhit|embedly|preview/i;
@@ -15,9 +16,8 @@ function isMobile(req: NextRequest): boolean {
 }
 
 /**
- * "/" is the app. A phone that has never seen the start screen is sent to
- * /welcome once; the cookie means returning users and the installed PWA
- * (start_url "/") never see it again. Desktop never sees it.
+ * "/" is the app. A signed-out phone is sent to /welcome once per browser
+ * session; signed-in members go straight in. Desktop never sees it.
  */
 export function proxy(req: NextRequest) {
   if (CRAWLER_UA.test(req.headers.get("user-agent") ?? "")) return NextResponse.next();
@@ -26,10 +26,10 @@ export function proxy(req: NextRequest) {
   if (req.nextUrl.pathname === "/welcome") {
     return isPhone ? NextResponse.next() : NextResponse.redirect(new URL("/", req.url));
   }
-  if (req.cookies.has(WELCOMED_COOKIE) || !isPhone) return NextResponse.next();
+  if (!isPhone || req.cookies.has(WELCOMED_COOKIE) || req.cookies.has(MEMBER_COOKIE)) return NextResponse.next();
 
   const res = NextResponse.redirect(new URL("/welcome", req.url));
-  res.cookies.set(WELCOMED_COOKIE, "1", { maxAge: ONE_YEAR_SECONDS, sameSite: "lax", path: "/" });
+  res.cookies.set(WELCOMED_COOKIE, "1", { sameSite: "lax", path: "/" });
   return res;
 }
 
