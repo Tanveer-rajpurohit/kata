@@ -34,6 +34,39 @@ interface BarcodeDetectorLike {
 type BarcodeDetectorCtor = new (options: { formats: string[] }) => BarcodeDetectorLike;
 const barcodeDetector = () => (globalThis as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
 
+// jsQR decodes a downscaled frame: 640px wide is plenty for a phone-held QR and keeps each pass short.
+const FALLBACK_FRAME_WIDTH = 640;
+
+type QrReader = (video: HTMLVideoElement) => Promise<string | undefined>;
+
+/**
+ * Native BarcodeDetector where it works (Android Chrome, recent Safari); jsQR
+ * everywhere else (Chrome on Windows, older iPhones). jsQR loads only here, on demand.
+ */
+async function createQrReader(): Promise<QrReader> {
+  const Native = barcodeDetector();
+  if (Native) {
+    try {
+      const detector = new Native({ formats: ["qr_code"] });
+      return async (video) => (await detector.detect(video))[0]?.rawValue;
+    } catch {
+      // Some desktop builds expose the class but support no formats: fall through to jsQR.
+    }
+  }
+  const { default: jsQR } = await import("jsqr");
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  return async (video) => {
+    if (!context || !video.videoWidth) return undefined;
+    const scale = Math.min(1, FALLBACK_FRAME_WIDTH / video.videoWidth);
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const frame = context.getImageData(0, 0, canvas.width, canvas.height);
+    return jsQR(frame.data, frame.width, frame.height, { inversionAttempts: "dontInvert" })?.data;
+  };
+}
+
 const MESSAGES: Record<ScanError, { title: string; body: string }> = {
   TICKET_WRONG_EVENT: { title: "Wrong event", body: "This ticket is for a different event." },
   TICKET_NOT_VALID: { title: "Not valid", body: "This booking was cancelled, so the ticket no longer works." },
@@ -76,12 +109,10 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
   // Camera loop: runs only while the camera is on; stops the stream on unmount.
   useEffect(() => {
     if (camera !== "starting") return;
-    const Detector = barcodeDetector();
-    if (!Detector) return;
     let stream: MediaStream | undefined;
     let timer: ReturnType<typeof setInterval> | undefined;
     let isCancelled = false;
-    const detector = new Detector({ formats: ["qr_code"] });
+    // getUserMedia first: this is what makes the browser show its camera permission prompt.
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "environment" }, audio: false })
       .then(async (s) => {
@@ -91,11 +122,16 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
         if (!video) return;
         video.srcObject = s;
         await video.play();
+        const read = await createQrReader();
+        if (isCancelled) return;
         setCamera("on");
+        let isReading = false;
         timer = setInterval(async () => {
-          if (video.readyState < 2) return;
-          const [hit] = await detector.detect(video).catch(() => []);
-          if (hit) void verifyRef.current(hit.rawValue);
+          if (video.readyState < 2 || isReading) return;
+          isReading = true;
+          const code = await read(video).catch(() => undefined);
+          isReading = false;
+          if (code) void verifyRef.current(code);
         }, SCAN_INTERVAL_MS);
       })
       // NotAllowedError: the person or the site settings refused. Anything else: no usable camera.
@@ -107,9 +143,9 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
     };
   }, [camera]);
 
-  // Support is checked on tap, not in the effect: no render-then-correct flash.
-  const startCamera = () =>
-    setCamera(barcodeDetector() && "mediaDevices" in navigator ? "starting" : "unsupported");
+  // Only a missing camera API (old browser, or a page not served over https) is unsupported:
+  // QR reading itself always works, natively or through jsQR.
+  const startCamera = () => setCamera("mediaDevices" in navigator ? "starting" : "unsupported");
 
   const stopCamera = () => {
     const video = videoRef.current;
@@ -138,7 +174,7 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
               </p>
               <p className="max-w-[36ch] text-sm text-paper/80">
                 {camera === "unsupported"
-                  ? "Use Chrome on Android or a recent Safari, or type the Ref printed under the QR."
+                  ? "This browser can't open the camera. Use a recent Chrome or Safari, or type the Ref printed under the QR."
                   : camera === "denied"
                     ? "Tap the lock or settings icon next to the address, set Camera to Allow, then tap Try again. You can also type the Ref from the ticket below."
                     : camera === "missing"
