@@ -48,7 +48,7 @@ app (`/api/*` is rewritten to the API), so it is same-origin and needs no CORS.
 | POST | `/api/events/:id/add-seats` | admin | `{seats}` |
 | PUT | `/api/events/:id/image` | admin | Raw JPEG/PNG/WebP body, max 5 MB, stored in S3 |
 
-Categories: `CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`.
+Categories: `concert`, `conference`, `sports`, `theatre`.
 
 ## Bookings
 
