@@ -27,12 +27,14 @@ export function buildTestApp(
     trustProxy?: boolean;
     readinessChecks?: ReadinessChecks;
     storage?: ObjectStorage;
+    cronSecret?: string;
   } = {},
 ) {
   const config = loadConfig({
     DATABASE_URL: UNREACHABLE_DATABASE_URL,
     JWT_SECRET: TEST_JWT_SECRET,
     TRUST_PROXY_HOPS: options.trustProxy ? "1" : "0",
+    ...(options.cronSecret ? { CRON_SECRET: options.cronSecret } : {}),
   });
   const pool =
     options.pool ??
