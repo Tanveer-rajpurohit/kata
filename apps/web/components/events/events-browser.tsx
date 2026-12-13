@@ -131,7 +131,8 @@ export function EventsBrowser({ initialPage }: { initialPage: Page<Event> }) {
 
   return (
     <div className="flex flex-col gap-10">
-      <div className="sticky top-16 z-30 -mx-6 flex flex-col gap-4 border-b border-line bg-ground px-6 py-4 lg:top-20 lg:-mx-12 lg:px-12">
+      {/* Pinned on desktop only: on a phone a pinned filter block would cover half the screen. */}
+      <div className="z-30 -mx-6 flex flex-col gap-4 border-b border-line bg-ground px-6 py-4 lg:sticky lg:top-20 lg:-mx-12 lg:px-12">
         <div className="relative">
           <label htmlFor="event-search" className="sr-only">Search events</label>
           <SearchIcon />
