@@ -1505,8 +1505,8 @@
          - }, body: readFileSync(IMG + img) });                          
      … +6 lines (ctrl+o to expand)
   ⎿  Deleted pass.txt -2
-      1 -tanveerrajpurohit603@gmail.com                                  
-      2 -Tanveer0000@                                                    
+      1 -******@gmail.com                                  
+      2 -********                                                  
 
 ● Stop Task
   ⎿  S="C:/Users/tanve/AppData/Local/Temp/claude/4ca81f2dd7dae825/de817d45-

@@ -1498,3 +1498,221 @@
 ✻ Cooked for 2m 31s · done 12:47 PM
 
 ● Background shell command didn't finish before the previous session ended
+
+❯ it is ok without any admin to give they see live ui for user and we need proepr start and contribution guide so they can code and start the repo and all we do that only
+
+  Ran 2 shell commands
+
+The API env example uses port 3000 while the web example proxies /api to 4000, so a fresh clone would break; I'm checking how MinIO gets its credentials before fixing it. · summary
+
+  Ran 1 shell command
+
+MinIO's defaults already match the example env. Only the port needs fixing:
+
+● Bash(cd "/d/coding/project/assignment/Event Ticket Booking System"; sed -i 's/^PORT=3000$/PORT=4000/' apps/api/.env.example && grep -n "^PORT" apps/api/.env.example)
+3:PORT=4000
+Updated apps\api\.env.example +1 -1
+# Copy to apps/api/.env (gitignored). Never commit real values.
+NODE_ENV=development
+PORT=3000
+PORT=4000
+# Local dev: one owner URL is fine. Production: the API connects as the
+# least-privileged app_user role and migrations use the owner:
+#   ALTER ROLE app_user LOGIN PASSWORD '<secret>';   (once, as the owner)
+
+Now the contribution guide:
+
+● Write(CONTRIBUTING.md)
+Wrote 134 lines to CONTRIBUTING.md
+# Contributing
+
+How to get Kata running on your machine, how the code is laid out, and how a change goes
+from idea to commit. Read the [README](README.md) first for what the product does.
+
+## 1. Prerequisites
+
+| Tool | Version | Check |
+|---|---|---|
+| Node.js | 22.19 or newer | `node -v` |
+… +124 lines
+
+Checking the guide's claims against the repo:
+
+  Ran 1 shell command
+
+Two paths were wrong in my notes: the e2e tests are under tests/e2e/, and DEPLOY.md lacks a troubleshooting section. I'm correcting the guide and adding that section, covering the environment mistakes from your deploy. · summary
+
+● Bash(cd "/d/coding/project/assignment/Event Ticket Booking System"; python - <<'EOF'
+      p='CONTRIBUTING.md'; s=open(p,encoding='utf8').read()…)
+### Health
+
+`GET /health` (liveness, never cached) and `GET /ready` (checks Postgres and Redis). Point
+… +16 lines
+Updated CONTRIBUTING.md +134 -134
+# Contributing
+
+How to get Kata running on your machine, how the code is laid out, and how a change goes
+from idea to commit. Read the [README](README.md) first for what the product does.
+
+## 1. Prerequisites
+
+| Tool | Version | Check |
+|---|---|---|
+| Node.js | 22.19 or newer | `node -v` |
+| pnpm | 12 (pinned in `package.json`; `corepack enable` picks it up) | `pnpm -v` |
+| Docker | with Compose v2 | `docker compose version` |
+
+Use pnpm only. npm and yarn will not respect the workspace or the lockfile.
+
+## 2. First run
+
+```sh
+git clone https://github.com/Tanveer-rajpurohit/kata.git
+cd kata
+pnpm install
+
+# Postgres :5433, Redis :6379, MinIO :9000 (console :9001), and the photo bucket
+docker compose up -d
+
+# Env files. The examples already match docker-compose.yml.
+cp apps/api/.env.example apps/api/.env
+cp apps/web/.env.example apps/web/.env.local
+# In apps/api/.env set JWT_SECRET to 32+ random bytes, for example:
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+
+pnpm db:migrate     # applies packages/db/migrations/*.sql in order
+pnpm dev            # API on :4000, web on :3001
+```
+
+Open http://localhost:3001 and check http://localhost:4000/ready answers `{"status":"ready"}`.
+
+**Make yourself an admin.** Sign up in the app, then:
+
+```sh
+… +228 lines
+
+● Bash(cd "/d/coding/project/assignment/Event Ticket Booking System"; python - <<'EOF'
+      p='docs/DEPLOY.md'; s=open(p,encoding='utf8').read()…)
+warning: in the working copy of 'README.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'docs/DEPLOY.md', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'CONTRIBUTING.md', CRLF will be replaced by LF the next time Git touches it
+… +5 lines
+Updated README.md +4
+
+## Run it locally
+
+Full walkthrough, troubleshooting and the team workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Needs Node 22.19+, pnpm and Docker.
+
+```sh
+pnpm install
+docker compose up -d        # Postgres :5433, Redis :6379, MinIO :9000 (console :9001)
+cp apps/api/.env.example apps/api/.env   # then set JWT_SECRET (32+ bytes)
+cp apps/web/.env.example apps/web/.env.local
+pnpm db:migrate
+pnpm dev                    # API and web
+```
+
+
+| Doc | What it covers |
+|---|---|
+| [Contributing](CONTRIBUTING.md) | Setup from a fresh clone, test-first workflow, checks before a commit |
+| [API app](apps/api/README.md) | Backend layers, entry points, scripts, every env variable |
+| [Web app](apps/web/README.md) | Frontend map, env, checks |
+| [Security](docs/SECURITY.md) | Every protection, where it lives in the code, and the test that proves it |
+Updated docs\DEPLOY.md +87 -72
+# Deploying on Vercel Hobby (free)
+
+Two Vercel projects from the same repo, plus free managed data stores.
+
+```text
+[Browser] ──> [Vercel: web (apps/web)] ──/api/* rewrite──> [Vercel: api (apps/api)] ──> [Neon Postgres]
+                                                                   │
+                                                                   └──> [Upstash Redis], [S3 photos]
+```
+
+## Why Vercel and not Render
+
+A free Render instance sleeps after about 15 minutes idle and takes close to a minute to
+wake. A Vercel function has no sleeping server: an idle function starts in about a second
+(typical for Node with `pg`, not measured on this app), and warm instances are reused. No
+keep-alive cron is needed.
+
+## Data stores
+
+| Need | Free option | Note |
+|---|---|---|
+| Postgres | Neon | Use the **pooled** connection string (`-pooler` host). Serverless opens many short connections. |
+| Redis | Upstash | Needed in production: rate limits kept in memory reset on every function instance. |
+| Photos | S3 or Cloudflare R2 | Optional; without it uploads are off. |
+
+Run migrations once from your machine against the Neon URL:
+`DATABASE_URL=<neon url> pnpm db:migrate`, and again after pulling new migrations.
+
+## API project
+
+1. New Project, import the repo, **Root Directory** `apps/api`. `apps/api/vercel.json` sends
+   every path to `api/index.ts`, which exports the Express app (no `listen`).
+2. Env:
+
+| Name | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | Neon pooled URL |
+| `REDIS_URL` | Upstash `rediss://` URL |
+| `JWT_SECRET` | 32+ random bytes |
+… +119 lines
+
+Agreed, there's no need for a demo admin: reviewers can use the live site as a member, and admin works locally. The contribution guide is written and pushed (b431757).
+
+New CONTRIBUTING.md:
+1. Prerequisites: Node 22.19+, pnpm 12, Docker.
+2. First run: clone, install, start Docker, copy both env files, generate a JWT_SECRET, run migrations, start dev. It ends with how to confirm it works (/ready) and how to make yourself an admin locally.
+3. When something doesn't start: a table of the usual setup errors and their fixes.
+4. Where things live: a map of the repo, with links to the API and web READMEs.
+5. How we work: the red then green commit rhythm, which test folder to use for which kind of change, and the rules for database migrations.
+6. Before you commit: type check, lint, tests and build, plus how to run the e2e tests.
+7. Commits and pull requests: commit message format, keeping secrets out, and which docs to update.
+8. Deploying: points to DEPLOY.md.
+
+Bug fixed along the way: a fresh clone couldn't work. The API's example env ran on port 3000, but the web app's example sent /api to port 4000. Both now use 4000.
+
+docs/DEPLOY.md has a new "When it goes wrong" section listing the deploy mistakes from today:
+- the APP_URL mismatch that caused the logouts
+- the badly pasted REDIS_URL
+- NEXT_PUBLIC_SITE_URL saved as a Secret or only for Preview
+- forgetting to redeploy after an env change
+- the Vercel region, the pnpm install-script error, and the missing-module error
+
+That section is also a ready-made, honest answer for your "fails in production with no errors" form question.
+
+The README links the guide from its setup section and its documentation table. I checked the guide's commands and paths against the repo. I haven't run the setup from a truly fresh clone.
+
+❯ is prompts one goods base on docs guide they give i add the promps folder right their is no issue now right
+
+I'll check what's in prompts/ and whether anything sensitive ended up in those exports:
+
+  Ran 1 shell command
+
+All 8 exports are committed. The scan found two hits I need to look at more closely, without printing the full values:
+
+  Ran 1 shell command
+
+The prompts folder itself is fine and matches the brief:
+- It holds the raw chat exports (8 files, 01 to 08, in order) and all are committed.
+- The README's "My AI Usage" section links to it.
+- None of the exports were edited.
+
+One real issue: prompts/07-deploy.md contains your production admin password in plain text, plus your email. It's the chat where I tested the live login. That file is already pushed to GitHub (commit 4d83d65), so if the repo is public, anyone can read that password.
+
+The rest of the scan is clean. The only other match was AKIAIOSF…MPLE in file 05, which is AWS's public example key from their docs, not a real one. No real AWS keys, tokens or Redis URLs appear in any export.
+
+What to do:
+1. Change that password now: log in at kata-bay.vercel.app with the old password and use Profile, or use "Forgot password". The text left in the export then unlocks nothing. If you use that password anywhere else, change it there too.
+2. Leave the file as it is. The rules say exports must stay raw, and redacting only the copy in the latest commit wouldn't help, because the old version stays in git history.
+3. Only if you want it fully gone: I can blank that one line and rewrite git history with a force-push. That breaks the "never rewrite history" rule and can look odd to reviewers, so I wouldn't do it. Step 1 already makes the leak harmless.
+
+Your email showing up there is minor, since it's probably already visible as the author email on your commits.
+
+Cogitated for 20s · done 1:36 PM
