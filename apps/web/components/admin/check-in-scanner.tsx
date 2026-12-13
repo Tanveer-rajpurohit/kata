@@ -137,7 +137,7 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
                     : "Point the camera at the QR on the guest's phone or printout."}
               </p>
               {(camera === "off" || camera === "denied") && (
-                <button type="button" onClick={startCamera} className="btn bg-sun text-jet hover:bg-paper">
+                <button type="button" onClick={startCamera} className="btn bg-sun text-jet hover:bg-highlight">
                   Start camera
                 </button>
               )}

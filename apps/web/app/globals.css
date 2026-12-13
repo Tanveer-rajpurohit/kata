@@ -4,6 +4,8 @@
 /* Tokens from /DESIGN.md. Layer 1 = primitives, layer 2 = semantic roles.
    Components use the semantic utilities only (bg-surface, text-ink-muted, ...). */
 @theme {
+  /* Ink on sun-yellow surfaces. Not redefined under html.dark: yellow needs dark text in both themes. */
+  --color-on-sun: #111111;
   --color-paper: #ffffff;
   --color-mist: #f4f4f2;
   --color-sage: #e6e6e3;

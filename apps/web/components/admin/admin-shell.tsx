@@ -59,7 +59,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <Link
                 href={l.href}
                 aria-current={l.isActive(pathname) ? "page" : undefined}
-                className="flex min-h-16 items-center justify-center text-sm font-semibold text-text-muted transition-transform duration-150 active:scale-[0.96] aria-[current=page]:bg-highlight aria-[current=page]:text-jet"
+                className="flex min-h-16 items-center justify-center text-sm font-semibold text-text-muted transition-transform duration-150 active:scale-[0.96] aria-[current=page]:bg-highlight aria-[current=page]:text-on-sun"
               >
                 {l.label}
               </Link>

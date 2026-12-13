@@ -61,7 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     <Link
                       href={l.href}
                       aria-current={isActive(pathname, l.href) ? "page" : undefined}
-                      className="rounded-sm px-4 py-2 text-[15px] font-medium text-text-muted transition-colors duration-150 hover:bg-surface hover:text-text aria-[current=page]:bg-highlight aria-[current=page]:text-jet"
+                      className="rounded-sm px-4 py-2 text-[15px] font-medium text-text-muted transition-colors duration-150 hover:bg-surface hover:text-text aria-[current=page]:bg-highlight aria-[current=page]:text-on-sun"
                     >
                       {l.label}
                     </Link>
