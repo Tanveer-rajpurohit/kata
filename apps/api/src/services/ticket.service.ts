@@ -29,6 +29,15 @@ export interface CheckIn {
 // One message for "no such ticket" and "forged ticket": a scanner learns nothing by guessing.
 const ticketNotFound = () => new AppError(404, "TICKET_NOT_FOUND", "This QR code is not a Kata ticket");
 
+// The Ref printed under the QR is the booking id's last 8 hex characters.
+const BOOKING_REF_LENGTH = 8;
+const ENTRY_LOG_LIMIT = 500;
+
+export interface EntryLog {
+  items: { ref: string; holderName: string; tickets: number; checkedInAt: Date }[];
+  admittedPeople: number;
+}
+
 export class TicketService {
   constructor(private readonly deps: { pool: Pool; clock: Clock; secret: string }) {}
 
@@ -46,6 +55,20 @@ export class TicketService {
       code: signTicketCode(row.bookingId, this.deps.secret),
       tickets: row.tickets,
       checkedInAt: row.checkedInAt,
+    };
+  }
+
+  /** The event's door log: who came in, with how many people, and when. */
+  async entryLog(eventId: string): Promise<EntryLog> {
+    const rows = await new TicketRepository(this.deps.pool).listCheckIns(eventId, ENTRY_LOG_LIMIT);
+    return {
+      items: rows.map((r) => ({
+        ref: r.bookingId.slice(-BOOKING_REF_LENGTH).toUpperCase(),
+        holderName: r.holderName,
+        tickets: r.tickets,
+        checkedInAt: r.checkedInAt,
+      })),
+      admittedPeople: rows.reduce((sum, r) => sum + r.tickets, 0),
     };
   }
 

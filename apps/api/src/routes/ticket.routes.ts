@@ -22,5 +22,10 @@ export function createTicketRouter(deps: {
     res.json({ checkIn: await deps.service.checkIn(id, code, req.user!.id) });
   });
 
+  router.get("/api/events/:id/check-ins", deps.requireAuth, deps.requireAdmin, async (req, res) => {
+    const { id } = parseBody(eventIdSchema, req.params);
+    res.json(await deps.service.entryLog(id));
+  });
+
   return router;
 }

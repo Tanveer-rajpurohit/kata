@@ -67,6 +67,7 @@ Categories: `concert`, `conference`, `sports`, `theatre`.
 |---|---|---|---|
 | GET | `/api/bookings/:id/ticket` | owner | `{code}`: `KATA1.<bookingId>.<mac>`, an HMAC-SHA256 (16 bytes, base64url) over the booking id. Shown as a QR. |
 | POST | `/api/events/:id/check-in` | admin | `{code}`: the QR text or the 8-character Ref printed under it. Admits once; a second scan returns `409` with the first scan time. |
+| GET | `/api/events/:id/check-ins` | admin | Door log: `{items: [{ref, holderName, tickets, checkedInAt}], admittedPeople}`, newest first, up to 500. |
 
 The MAC is checked with `timingSafeEqual`, so a forged or edited code is rejected without
 a database lookup. A typed Ref is only looked up inside the event being scanned.

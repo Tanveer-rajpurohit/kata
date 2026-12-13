@@ -13,11 +13,31 @@ export interface TicketRow {
   scanCount: number;
 }
 
+export interface CheckInRow {
+  bookingId: string;
+  holderName: string;
+  tickets: number;
+  checkedInAt: Date;
+}
+
 const TICKET_COLUMNS = `b.id AS "bookingId", b.event_id AS "eventId", b.status, b.tickets,
   u.name AS "holderName", b.checked_in_at AS "checkedInAt", b.scan_count AS "scanCount"`;
 
 export class TicketRepository {
   constructor(private readonly db: Db) {}
+
+  /** Admitted bookings for the door log, newest scan first. Bounded: a door log is read, not exported. */
+  async listCheckIns(eventId: string, limit: number): Promise<CheckInRow[]> {
+    const { rows } = await this.db.query<CheckInRow>(
+      `SELECT b.id AS "bookingId", u.name AS "holderName", b.tickets, b.checked_in_at AS "checkedInAt"
+       FROM bookings b JOIN users u ON u.id = b.user_id
+       WHERE b.event_id = $1 AND b.checked_in_at IS NOT NULL
+       ORDER BY b.checked_in_at DESC
+       LIMIT $2`,
+      [eventId, limit],
+    );
+    return rows;
+  }
 
   async find(bookingId: string): Promise<TicketRow | undefined> {
     const { rows } = await this.db.query<TicketRow>(
