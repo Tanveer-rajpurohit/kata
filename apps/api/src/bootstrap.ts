@@ -35,14 +35,15 @@ export function buildApi(
     logger.error({ err: err.message }, "idle postgres client error"),
   );
 
-  // Fail fast instead of queueing commands while Redis is down, and time out a
-  // stalled connection (it never errors on its own, so requests would hang).
+  // Commands queue while the TLS handshake is in flight: on Vercel every cold or
+  // resumed instance sends its first command before the socket is up, and without
+  // the queue it is rejected at once. commandTimeout still caps any wait, so if
+  // Redis is really down a request fails within 300 ms instead of hanging.
   // The limiter then fails open and logs (see RateLimiter.safely).
   const REDIS_COMMAND_TIMEOUT_MS = 300;
   const redis = config.REDIS_URL
     ? new Redis(config.REDIS_URL, {
         maxRetriesPerRequest: 1,
-        enableOfflineQueue: false,
         commandTimeout: REDIS_COMMAND_TIMEOUT_MS,
       })
     : undefined;
