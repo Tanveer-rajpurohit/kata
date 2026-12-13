@@ -17,4 +17,10 @@ describe("GET /health", () => {
       body: { status: "ok" },
     });
   });
+
+  it("should never be cached, so a keep-alive ping always reaches the process", async () => {
+    const response = await request(app).get("/health");
+
+    expect(response.headers["cache-control"]).toBe("no-store");
+  });
 });
