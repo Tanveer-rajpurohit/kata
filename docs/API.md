@@ -5,8 +5,9 @@ app (`/api/*` is rewritten to the API), so it is same-origin and needs no CORS.
 
 ## Conventions
 
-- **Auth:** `Authorization: Bearer <access token>` (15 min JWT). The refresh token is an
-  httpOnly, `SameSite=Strict` cookie scoped to `/api/auth`.
+- **Auth:** `Authorization: Bearer <access token>` (1 hour JWT). The refresh token is an
+  httpOnly, `SameSite=Strict` cookie scoped to `/api/auth`, 7 days, rotated on every refresh.
+  Refresh and logout refuse a request whose `Origin` is not `APP_URL`.
 - **Money:** whole paise (`ticketPricePaise: 149900` is ₹1,499).
 - **Times:** ISO 8601 with an offset.
 - **Pages:** `?page=1&limit=20`, max `limit` 50. Responses are `{ items, page, limit }`.
@@ -66,7 +67,7 @@ Categories: `concert`, `conference`, `sports`, `theatre`.
 | Method | Path | Auth | Notes |
 |---|---|---|---|
 | GET | `/api/bookings/:id/ticket` | owner | `{code}`: `KATA1.<bookingId>.<mac>`, an HMAC-SHA256 (16 bytes, base64url) over the booking id. Shown as a QR. |
-| POST | `/api/events/:id/check-in` | admin | `{code}`: the QR text or the 8-character Ref printed under it. Admits once; a second scan returns `409` with the first scan time. |
+| POST | `/api/events/:id/check-in` | admin | `{code}`: the QR text or the 8-character Ref printed under it. The first scan admits (`isFirstScan: true`); a later scan of the same ticket still answers `200` but with `isFirstScan: false` and the scan count, so staff see it is a re-entry. Cancelled, held or other-event tickets get `409` with the reason. |
 | GET | `/api/events/:id/check-ins` | admin | Door log: `{items: [{ref, holderName, tickets, checkedInAt}], admittedPeople}`, newest first, up to 500. |
 
 The MAC is checked with `timingSafeEqual`, so a forged or edited code is rejected without

@@ -8,7 +8,7 @@ Next.js 16 (App Router), React 19, Tailwind v4, TanStack Query, in `apps/web`.
 |---|---|
 | `app/(app)/` | Member screens: events, event detail, my tickets, profile |
 | `app/admin/` | Admin dashboard, event form, door check-in scanner |
-| `app/welcome`, `proxy.ts` | Phone start screen, shown once (cookie `kata_welcomed`) |
+| `app/welcome`, `proxy.ts` | Phone start screen for signed-out visitors, once per browser session (`kata_welcomed` session cookie); members skip it (`kata_member`) |
 | `app/offline`, `public/sw.js` | Offline page and the service worker |
 | `components/ui/select.tsx` | Themed dropdown (button + listbox, full keyboard support) |
 | `lib/api/` | Fetch client, query hooks, error copy for each API error code |

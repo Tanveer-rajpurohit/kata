@@ -137,6 +137,8 @@ tests, then a `feat(...)` or `fix(...)` commit that makes them pass.
 
 | Doc | What it covers |
 |---|---|
+| [API app](apps/api/README.md) | Backend layers, entry points, scripts, every env variable |
+| [Web app](apps/web/README.md) | Frontend map, env, checks |
 | [Security](docs/SECURITY.md) | Every protection, where it lives in the code, and the test that proves it |
 | [API reference](docs/API.md) | Every endpoint, auth, errors, rate limits, health routes |
 | [Web app](docs/FRONTEND.md) | Structure, API proxy, dark mode, installable app, env |

@@ -1,24 +1,46 @@
-## Getting Started
+# Web (Next.js 16)
 
-Install dependencies from the monorepo root using the Node.js and pnpm versions in the [root README](../../README.md). Then start this app and its shared package watchers from that root:
+The member site and the admin area: browse and book events, hold seats, show QR tickets,
+run events and scan tickets at the door. Full notes in [docs/FRONTEND.md](../../docs/FRONTEND.md).
 
-```bash
+## Run
+
+From the repo root, with the API running (see the [root README](../../README.md)):
+
+```sh
 pnpm exec turbo run dev --filter=web...
 ```
 
-Open [http://localhost:3001](http://localhost:3001) with your browser to see the result.
+The app runs on http://localhost:3001 and forwards `/api/*` to `API_URL`, so the browser
+only ever talks to its own origin.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Map
 
-To create [Route Handlers](https://nextjs.org/docs/app/api-reference/file-conventions/route), add a `route.ts` file to an `app/` subdirectory. For example, `app/api/hello/route.ts` maps to [http://localhost:3001/api/hello](http://localhost:3001/api/hello).
+| Path | Holds |
+|---|---|
+| `app/(app)/` | public and member screens: home, events, event detail, bookings, profile |
+| `app/admin/` | dashboard, event form, door scanner, entry log per event |
+| `app/login`, `register`, `forgot-password`, `reset-password` | auth screens |
+| `app/welcome`, `proxy.ts` | phone start screen for signed-out visitors |
+| `app/sitemap.ts`, `robots.ts`, `opengraph-image.tsx`, `public/llms.txt` | SEO and answer-engine files |
+| `components/` | screens split by area (`events/`, `bookings/`, `tickets/`, `admin/`, `auth/`) and shared `ui/` |
+| `lib/api/` | fetch client (token refresh, session restore), services, TanStack Query hooks, error copy per API code |
+| `lib/stores/session-store.ts` | the signed-in user and access token, in memory only |
 
-## Learn More
+## Environment
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and APIs.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | Example | Purpose |
+|---|---|---|
+| `API_URL` | `http://localhost:4000` | where `/api/*` is forwarded (server side only) |
+| `NEXT_PUBLIC_SITE_URL` | `https://kata-bay.vercel.app` | canonical links, sitemap, Open Graph. A plain config value, not a secret |
+| `NEXT_PUBLIC_MEDIA_URL` | `https://<bucket>.s3.<region>.amazonaws.com` | allowed host for event photos |
 
-## Deploy on Vercel
+## Checks
 
-Deploy with the [Vercel Platform](https://vercel.com/new?utm_source=github.com&utm_medium=referral&utm_campaign=turborepo-readme).
+```sh
+pnpm exec tsc --noEmit
+pnpm lint
+pnpm build
+```
 
-See the [Next.js deployment documentation](https://nextjs.org/docs/app/getting-started/deploying) for more details.
+End-to-end tests (Playwright, desktop and Pixel 7) run from the repo root: `pnpm test:e2e`.
