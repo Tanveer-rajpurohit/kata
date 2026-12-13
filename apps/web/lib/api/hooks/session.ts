@@ -3,16 +3,14 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useSessionStore } from "../../stores/session-store";
+import { restoreSession } from "../client";
 import { useApiMutation } from "../query";
 import { authService } from "../services/auth.service";
 import type { ForgotPasswordRequest, LoginRequest, RegisterRequest, ResetPasswordRequest, User } from "../types";
 
-// Runs once per tab: guards wait for it instead of bouncing a signed-in user to /login on reload.
+// Once per tab (shared with request()): guards wait for it instead of bouncing a signed-in user to /login.
 function restoreSessionOnce() {
-  const { restore, setRestore } = useSessionStore.getState();
-  if (restore !== "idle") return;
-  setRestore("restoring");
-  void authService.refresh().finally(() => setRestore("done"));
+  void restoreSession();
 }
 
 export type SessionStatus = "loading" | "authenticated" | "anonymous";

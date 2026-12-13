@@ -94,7 +94,10 @@ let refreshing: Promise<ApiResult<SessionResponse>> | null = null;
 /** Swaps the refresh cookie for a new access token (the API rotates the cookie). */
 export function refreshSession(): Promise<ApiResult<SessionResponse>> {
   refreshing ??= send<SessionResponse>("POST", "/api/auth/refresh", {}).then((res) => {
-    setSession(res.ok ? { token: res.data.token, user: res.data.user } : null);
+    if (res.ok) setSession({ token: res.data.token, user: res.data.user });
+    // Only a rejected cookie ends the session. A network blip, a 429 or a 5xx
+    // keeps the user signed in; the next request simply tries again.
+    else if (res.status === 401) setSession(null);
     refreshing = null;
     return res;
   });
@@ -103,11 +106,27 @@ export function refreshSession(): Promise<ApiResult<SessionResponse>> {
 
 const isAuthPath = (path: string) => path.startsWith("/api/auth/");
 
+let restoring: Promise<unknown> | null = null;
+
+/**
+ * Restores the session from the refresh cookie once per tab. Requests await it,
+ * so the first queries on a reload carry a token instead of bouncing off a 401
+ * (child components fetch before the shell's effect would have run).
+ */
+export function restoreSession(): Promise<unknown> {
+  const store = useSessionStore.getState();
+  if (store.restore !== "idle") return restoring ?? Promise.resolve();
+  store.setRestore("restoring");
+  restoring = refreshSession().finally(() => useSessionStore.getState().setRestore("done"));
+  return restoring;
+}
+
 /**
  * Access tokens last an hour. When one expires mid-session the API answers
  * 401; refresh once and replay the request, so callers never see it.
  */
 export async function request<T>(method: Method, path: `/api/${string}`, options: RequestOptions = {}): Promise<ApiResult<T>> {
+  if (typeof window !== "undefined" && !isAuthPath(path) && getAccessToken() === null) await restoreSession();
   const hadToken = getAccessToken() !== null;
   const res = await send<T>(method, path, options);
   if (res.ok || res.status !== 401 || !hadToken || isAuthPath(path)) return res;
