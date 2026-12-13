@@ -7,3 +7,8 @@ allowBuilds:
   "pnpm": true
   "bcrypt": true
   "esbuild": true
+  # Pulled in by testcontainers (tests only). Their install scripts are optional native
+  # speedups; pure-JS fallbacks work. Denied explicitly so CI installs don't stop to ask.
+  "cpu-features": false
+  "protobufjs": false
+  "ssh2": false
