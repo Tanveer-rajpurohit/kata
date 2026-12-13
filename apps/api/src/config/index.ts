@@ -22,12 +22,13 @@ const configSchema = z.object({
   APP_URL: z.url().default("http://localhost:3001"),
   // Event photos. All of S3_BUCKET, keys and public URL, or none (uploads off).
   // Dev: MinIO from docker-compose.yml. Prod: AWS S3 (endpoint https://s3.<region>.amazonaws.com).
-  S3_ENDPOINT: z.url().default("http://localhost:9000"),
+  // Leave unset for AWS: derived from S3_REGION. Set it for MinIO (dev) or R2.
+  S3_ENDPOINT: z.url().optional(),
   S3_REGION: z.string().default("us-east-1"),
   S3_BUCKET: z.string().optional(),
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
-  // Where browsers load photos from: the bucket URL or a CDN in front of it.
+  // Optional: where browsers load photos from, e.g. a CDN. Derived otherwise (s3Urls).
   S3_PUBLIC_URL: z.url().optional(),
   // Unset: no maintenance route (the long-lived server sweeps on a timer instead).
   CRON_SECRET: z.string().min(16).optional(),
@@ -56,4 +57,19 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     throw new Error(`Invalid configuration: ${problems}`);
   }
   return parsed.data;
+}
+
+const trimSlash = (url: string) => url.replace(/\/$/, "");
+
+/** API endpoint and public photo base. AWS needs only bucket + region; a custom endpoint serves the bucket as a path. */
+export function s3Urls(config: Config): { endpoint: string; publicBaseUrl: string } {
+  const bucket = config.S3_BUCKET ?? "";
+  if (config.S3_ENDPOINT) {
+    const endpoint = trimSlash(config.S3_ENDPOINT);
+    return { endpoint, publicBaseUrl: trimSlash(config.S3_PUBLIC_URL ?? `${endpoint}/${bucket}`) };
+  }
+  return {
+    endpoint: `https://s3.${config.S3_REGION}.amazonaws.com`,
+    publicBaseUrl: trimSlash(config.S3_PUBLIC_URL ?? `https://${bucket}.s3.${config.S3_REGION}.amazonaws.com`),
+  };
 }

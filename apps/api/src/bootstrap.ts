@@ -4,7 +4,7 @@ import nodemailer from "nodemailer";
 import { createPool, type Pool } from "@repo/db";
 import { createApp } from "./app.js";
 import { S3Storage } from "./lib/storage/s3-storage.js";
-import { type Config, loadConfig } from "./config/index.js";
+import { type Config, loadConfig, s3Urls } from "./config/index.js";
 import { systemClock } from "./lib/clock.js";
 import { logger } from "./lib/logger.js";
 import { LogMailer, SmtpMailer } from "./lib/mailer.js";
@@ -73,16 +73,13 @@ export function buildApi(
   const storage =
     config.S3_BUCKET && config.S3_ACCESS_KEY_ID && config.S3_SECRET_ACCESS_KEY
       ? new S3Storage({
-          endpoint: config.S3_ENDPOINT,
+          ...s3Urls(config),
           region: config.S3_REGION,
           bucket: config.S3_BUCKET,
           credentials: {
             accessKeyId: config.S3_ACCESS_KEY_ID,
             secretAccessKey: config.S3_SECRET_ACCESS_KEY,
           },
-          publicBaseUrl:
-            config.S3_PUBLIC_URL ??
-            `${config.S3_ENDPOINT.replace(/\/$/, "")}/${config.S3_BUCKET}`,
           clock: systemClock,
         })
       : undefined;
