@@ -44,7 +44,7 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
   const checkIn = useCheckIn(event.id);
   const videoRef = useRef<HTMLVideoElement>(null);
   const lastCode = useRef<{ code: string; at: number } | null>(null);
-  const [camera, setCamera] = useState<"off" | "starting" | "on" | "unsupported" | "denied">("off");
+  const [camera, setCamera] = useState<"off" | "starting" | "on" | "unsupported" | "denied" | "missing">("off");
   const [manual, setManual] = useState("");
   const [result, setResult] = useState<Result | null>(null);
   const [recent, setRecent] = useState<RecentScan[]>([]);
@@ -98,7 +98,8 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
           if (hit) void verifyRef.current(hit.rawValue);
         }, SCAN_INTERVAL_MS);
       })
-      .catch(() => setCamera("denied"));
+      // NotAllowedError: the person or the site settings refused. Anything else: no usable camera.
+      .catch((err: unknown) => setCamera(err instanceof DOMException && err.name === "NotAllowedError" ? "denied" : "missing"));
     return () => {
       isCancelled = true;
       clearInterval(timer);
@@ -127,18 +128,26 @@ export function CheckInScanner({ event, admittedBefore }: { event: Event; admitt
           ) : (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-8 text-center text-paper">
               <p className="type-heading">
-                {camera === "unsupported" ? "This browser can't scan" : camera === "denied" ? "Camera blocked" : "Scan tickets with the camera"}
+                {camera === "unsupported"
+                  ? "This browser can't scan"
+                  : camera === "denied"
+                    ? "Camera access is blocked"
+                    : camera === "missing"
+                      ? "No camera found"
+                      : "Scan tickets with the camera"}
               </p>
               <p className="max-w-[36ch] text-sm text-paper/80">
                 {camera === "unsupported"
                   ? "Use Chrome on Android or a recent Safari, or type the Ref printed under the QR."
                   : camera === "denied"
-                    ? "Allow camera access in the browser settings, or type the Ref from the ticket below."
-                    : "Point the camera at the QR on the guest's phone or printout."}
+                    ? "Tap the lock or settings icon next to the address, set Camera to Allow, then tap Try again. You can also type the Ref from the ticket below."
+                    : camera === "missing"
+                      ? "Another app may be using it. Close it and try again, or type the Ref from the ticket below."
+                      : "Tap Start camera and allow access when the browser asks. Then point it at the QR on the guest's phone or printout."}
               </p>
-              {(camera === "off" || camera === "denied") && (
+              {(camera === "off" || camera === "denied" || camera === "missing") && (
                 <button type="button" onClick={startCamera} className="btn bg-sun text-jet hover:bg-highlight">
-                  Start camera
+                  {camera === "off" ? "Start camera" : "Try again"}
                 </button>
               )}
               {camera === "starting" && <p className="text-sm">Starting camera</p>}

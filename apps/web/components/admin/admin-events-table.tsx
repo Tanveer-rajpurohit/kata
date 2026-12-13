@@ -165,10 +165,51 @@ function AdminEventsTable({ events }: { events: Event[] }) {
     setActionError(undefined);
   };
 
+  const actionsFor = (e: Event) => (
+    <>
+      <Link href={`/admin/events/${e.id}/check-in`} className="btn btn-ghost min-h-10 px-3 text-sm">Scan</Link>
+      <Link href={`/admin/events/${e.id}/entries`} className="btn btn-ghost min-h-10 px-3 text-sm">Entry log</Link>
+      <Link href={`/admin/events/${e.id}/edit`} className="btn btn-ghost min-h-10 px-3 text-sm">Edit</Link>
+      <button type="button" onClick={() => { setSeats(10); setAction({ kind: "seats", event: e }); }} className="btn btn-ghost min-h-10 px-3 text-sm">
+        Add seats
+      </button>
+      <button type="button" onClick={() => setAction({ kind: "delete", event: e })} className="btn btn-ghost min-h-10 px-3 text-sm text-danger">
+        Delete
+      </button>
+    </>
+  );
+
   return (
     <>
-      {/* Wide table scrolls sideways on phones rather than squashing columns. */}
-      <div className="overflow-x-auto border-y border-line" data-lenis-prevent-horizontal>
+      {/* Phones: one card per event, everything visible without scrolling sideways. */}
+      <ul className="flex flex-col gap-3 md:hidden">
+        {events.map((e) => {
+          const sold = e.capacity - e.seatsAvailable;
+          return (
+            <li key={e.id} className="rounded-md border border-line p-4">
+              <Link href={`/admin/events/${e.id}/check-in`} className="font-semibold hover:underline hover:underline-offset-4">{e.name}</Link>
+              <p className="text-sm text-text-muted">{e.eventCode} · {CATEGORY_LABEL[e.category]}</p>
+              <dl className="mt-4 grid grid-cols-3 gap-2 text-sm">
+                <div>
+                  <dt className="text-text-muted">When</dt>
+                  <dd className="font-medium tabular-nums">{formatWeekdayDate(e.startsAt)}, {formatTime(e.startsAt)}</dd>
+                </div>
+                <div>
+                  <dt className="text-text-muted">Price</dt>
+                  <dd className="font-medium tabular-nums">{formatPaise(e.ticketPricePaise)}</dd>
+                </div>
+                <div>
+                  <dt className="text-text-muted">Sold</dt>
+                  <dd className="font-medium tabular-nums">{sold} / {e.capacity}</dd>
+                </div>
+              </dl>
+              <div className="-mx-3 mt-3 flex flex-wrap gap-1 border-t border-line pt-3">{actionsFor(e)}</div>
+            </li>
+          );
+        })}
+      </ul>
+
+      <div className="hidden overflow-x-auto border-y border-line md:block" data-lenis-prevent-horizontal>
         <table className="w-full min-w-[840px] text-left">
           <thead className="text-xs font-semibold uppercase tracking-[0.12em] text-text-muted">
             <tr>
@@ -192,16 +233,7 @@ function AdminEventsTable({ events }: { events: Event[] }) {
                 <td className="py-4 pr-4 text-right tabular-nums">{e.capacity - e.seatsAvailable}</td>
                 <td className="py-4 pr-4 text-right font-semibold tabular-nums">{e.capacity}</td>
                 <td className="py-4">
-                  <div className="flex justify-end gap-1">
-                    <Link href={`/admin/events/${e.id}/check-in`} className="btn btn-ghost min-h-10 px-3 text-sm">Scan</Link>
-                    <Link href={`/admin/events/${e.id}/edit`} className="btn btn-ghost min-h-10 px-3 text-sm">Edit</Link>
-                    <button type="button" onClick={() => { setSeats(10); setAction({ kind: "seats", event: e }); }} className="btn btn-ghost min-h-10 px-3 text-sm">
-                      Add seats
-                    </button>
-                    <button type="button" onClick={() => setAction({ kind: "delete", event: e })} className="btn btn-ghost min-h-10 px-3 text-sm text-danger">
-                      Delete
-                    </button>
-                  </div>
+                  <div className="flex justify-end gap-1">{actionsFor(e)}</div>
                 </td>
               </tr>
             ))}

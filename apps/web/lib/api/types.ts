@@ -208,6 +208,20 @@ export interface CheckInResponse {
   checkIn: CheckIn;
 }
 
+/** One admitted booking in an event's door log. ref is the 8-character code printed under the QR. */
+export interface EntryLogItem {
+  ref: string;
+  holderName: string;
+  tickets: number;
+  checkedInAt: IsoDateTime;
+}
+
+export interface EntryLogResponse {
+  items: EntryLogItem[];
+  /** People through the door: the sum of tickets over admitted bookings. */
+  admittedPeople: number;
+}
+
 /** Every error code the API can return, plus NETWORK_ERROR from the client. Switch on `code`, never on `message`. */
 export type ApiErrorCode =
   | "VALIDATION_FAILED"

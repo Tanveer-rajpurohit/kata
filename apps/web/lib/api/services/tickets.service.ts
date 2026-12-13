@@ -1,5 +1,5 @@
 import { request } from "../client";
-import type { CheckInRequest, CheckInResponse, TicketResponse, Uuid } from "../types";
+import type { CheckInRequest, CheckInResponse, EntryLogResponse, TicketResponse, Uuid } from "../types";
 
 export const ticketsService = {
   /** GET /api/bookings/:id/ticket (owner). TICKET_NOT_AVAILABLE while only held. Works after scanning too. */
@@ -13,4 +13,8 @@ export const ticketsService = {
    */
   checkIn: (eventId: Uuid, input: CheckInRequest) =>
     request<CheckInResponse>("POST", `/api/events/${encodeURIComponent(eventId)}/check-in`, { body: input }),
+
+  /** GET /api/events/:id/check-ins (admin): who came in, newest first. */
+  entries: (eventId: Uuid, signal?: AbortSignal) =>
+    request<EntryLogResponse>("GET", `/api/events/${encodeURIComponent(eventId)}/check-ins`, { signal }),
 };
