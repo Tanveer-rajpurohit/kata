@@ -116,6 +116,34 @@ describe("tickets and check-in", () => {
       expectError(await scan(`${code.slice(0, -2)}xx`), 404, "TICKET_NOT_FOUND");
     });
 
+    // Door staff can't type a 66-character QR payload; the ticket prints an 8-character Ref instead.
+    describe("typed booking reference", () => {
+      const refOf = (bookingId: string) => bookingId.slice(-8).toUpperCase();
+
+      it("should admit when staff type the Ref printed under the QR", async () => {
+        const bookingId = await book();
+        const res = await scan(refOf(bookingId));
+        expect({ status: res.status, bookingId: res.body.checkIn?.bookingId, first: res.body.checkIn?.isFirstScan })
+          .toEqual({ status: 200, bookingId, first: true });
+      });
+
+      it("should accept the Ref in lower case and with spaces around it", async () => {
+        const bookingId = await book();
+        expect((await scan(`  ${refOf(bookingId).toLowerCase()} `)).status).toBe(200);
+      });
+
+      it("should only look the Ref up within the event being scanned", async () => {
+        const otherEvent = (await insertEvent(pool, admin.id, { capacity: 20 })).id;
+        const bookingId = await book("book", otherEvent);
+        expectError(await scan(refOf(bookingId)), 404, "TICKET_NOT_FOUND");
+      });
+
+      it("should refuse a Ref for seats that are only held", async () => {
+        const bookingId = await book("hold");
+        expectError(await scan(refOf(bookingId)), 409, "TICKET_NOT_VALID");
+      });
+    });
+
     it("should return 409 TICKET_WRONG_EVENT for a ticket to another event", async () => {
       const otherEvent = (await insertEvent(pool, admin.id, { capacity: 20 })).id;
       const code = await codeOf(await book("book", otherEvent));
