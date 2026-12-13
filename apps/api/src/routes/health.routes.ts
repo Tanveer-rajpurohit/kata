@@ -11,7 +11,10 @@ export function createHealthRouter(checks: ReadinessChecks): Router {
 
   // Liveness: the process is up. Never touches dependencies, so a DB outage
   // does not get healthy containers restarted in a loop.
+  // Also the keep-alive target for the free-tier cron (docs/DEPLOY.md). no-store so
+  // no cache in between can answer for a sleeping instance.
   router.get("/health", (_req, res) => {
+    res.set("Cache-Control", "no-store");
     res.status(200).json({ status: "ok" });
   });
 
