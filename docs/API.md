@@ -19,7 +19,8 @@ app (`/api/*` is rewritten to the API), so it is same-origin and needs no CORS.
 
 | Method | Path | Auth | Returns |
 |---|---|---|---|
-| GET | `/health` | none | `200 {status:"ok"}`. Liveness only, no DB call, `Cache-Control: no-store`. Point uptime or keep-alive crons here. |
+| GET | `/health` | none | `200 {status:"ok"}`. Liveness only, no DB call, `Cache-Control: no-store`. Point uptime monitors here. |
+| GET | `/api/internal/maintenance` | `Bearer $CRON_SECRET` | Expires lapsed holds, purges old tokens. Only mounted when `CRON_SECRET` is set; called by Vercel Cron. |
 | GET | `/ready` | none | `200 {status:"ready"}`, or `503` naming the failed checks (`database`, `redis`). |
 
 ## Auth

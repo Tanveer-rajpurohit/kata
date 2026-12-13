@@ -37,6 +37,6 @@ network-first with the last copy or `/offline` when there is no signal, and neve
 
 | Name | Example | Purpose |
 |---|---|---|
-| `API_URL` | `https://kata-api.onrender.com` | Where `/api/*` is sent (server side only) |
+| `API_URL` | `https://kata-api.vercel.app` | Where `/api/*` is sent (server side only) |
 | `NEXT_PUBLIC_MEDIA_URL` | `https://<bucket>.s3.<region>.amazonaws.com` | Allowed image host |
 | `NEXT_PUBLIC_SITE_URL` | `https://kata.vercel.app` | Canonical URL, sitemap, OG tags |

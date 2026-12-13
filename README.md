@@ -125,7 +125,7 @@ tests, then a `feat(...)` or `fix(...)` commit that makes them pass.
 | [Architecture](docs/ARCHITECTURE.md) | Design notes: data model, holds, overselling, caching |
 | [Features and system design](docs/FEATURES-AND-SYSTEM-DESIGN.md) | Feature list and how they fit together |
 | [Spec](docs/SPEC.md) | The kata brief as built |
-| [Deploy](docs/DEPLOY.md) | Render (API) and Vercel (web) on free plans, health check for a keep-alive cron |
+| [Deploy](docs/DEPLOY.md) | API and web on Vercel Hobby, Neon, Upstash, the daily maintenance cron |
 | [Test reports](docs/test-reports/) | Unit, integration and end-to-end runs |
 
 ## My AI Usage
